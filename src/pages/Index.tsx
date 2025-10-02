@@ -51,8 +51,26 @@ const Index = () => {
     }
   };
 
+  const normalizeLotNumber = (input: string): string => {
+    // Convert to uppercase and trim
+    const cleaned = input.trim().toUpperCase();
+    
+    // Extract numeric part and letter suffix
+    const match = cleaned.match(/^L?(\d+)([A-Z]?)$/);
+    
+    if (match) {
+      const number = match[1].padStart(3, '0');
+      const letter = match[2];
+      return `L${number}${letter}`;
+    }
+    
+    // If no match, return as-is (might be already formatted)
+    return cleaned;
+  };
+
   const handleLotSubmit = async (lotNumber: string) => {
-    const lot = await fetchLotData(lotNumber);
+    const normalizedLotNumber = normalizeLotNumber(lotNumber);
+    const lot = await fetchLotData(normalizedLotNumber);
     if (lot) {
       const count = await fetchScannedCount(lot.id);
       setScannedCount(count);
