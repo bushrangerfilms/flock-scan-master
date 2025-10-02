@@ -9,6 +9,7 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import AuthCallback from "./components/AuthCallback";
 import Admin from "./pages/Admin";
+import Intake from "./pages/Intake";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +37,14 @@ const App = () => (
               element={
                 <ProtectedRoute requireRole="admin">
                   <Admin />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/intake"
+              element={
+                <ProtectedRoute requireRole="intake_operator">
+                  <Intake />
                 </ProtectedRoute>
               }
             />

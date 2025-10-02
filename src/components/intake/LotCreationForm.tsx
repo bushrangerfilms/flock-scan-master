@@ -1,0 +1,330 @@
+import { useState, useRef } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Camera, Upload, Loader2, Plus } from "lucide-react";
+import { CustomerSearch } from "./CustomerSearch";
+import { StockTypeSelect } from "./StockTypeSelect";
+import { PhotoOCRProcessor } from "./PhotoOCRProcessor";
+
+interface LotFormData {
+  lot_number: string;
+  dispatch_docket_serial: string;
+  seller_id: string;
+  stock_type_code: string;
+  average_weight: string;
+  total_count: string;
+  blue_card_tag_number?: string;
+}
+
+export const LotCreationForm = () => {
+  const [formData, setFormData] = useState<LotFormData>({
+    lot_number: "",
+    dispatch_docket_serial: "",
+    seller_id: "",
+    stock_type_code: "",
+    average_weight: "",
+    total_count: "",
+    blue_card_tag_number: "",
+  });
+  const [dispatchPhoto, setDispatchPhoto] = useState<File | null>(null);
+  const [blueCardPhoto, setBlueCardPhoto] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showOCR, setShowOCR] = useState(false);
+  const dispatchFileInputRef = useRef<HTMLInputElement>(null);
+  const blueCardFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleInputChange = (field: keyof LotFormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleOCRData = (extractedData: any) => {
+    setFormData((prev) => ({
+      ...prev,
+      lot_number: extractedData.lot_number || prev.lot_number,
+      dispatch_docket_serial: extractedData.dispatch_docket_serial || prev.dispatch_docket_serial,
+      total_count: extractedData.total_count || prev.total_count,
+      average_weight: extractedData.average_weight || prev.average_weight,
+      blue_card_tag_number: extractedData.tag_number || prev.blue_card_tag_number,
+    }));
+    setShowOCR(false);
+    toast.success("Data extracted from photo");
+  };
+
+  const uploadPhoto = async (file: File, path: string): Promise<string | null> => {
+    try {
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${Math.random()}.${fileExt}`;
+      const filePath = `${path}/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("dispatch-photos")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("dispatch-photos")
+        .getPublicUrl(filePath);
+
+      return publicUrl;
+    } catch (error) {
+      console.error("Error uploading photo:", error);
+      return null;
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    try {
+      // Validate required fields
+      if (!formData.lot_number || !formData.seller_id || !formData.stock_type_code || !formData.total_count) {
+        toast.error("Please fill in all required fields");
+        return;
+      }
+
+      // Upload photos if present
+      let dispatchPhotoUrl = null;
+      let blueCardPhotoUrl = null;
+
+      if (dispatchPhoto) {
+        dispatchPhotoUrl = await uploadPhoto(dispatchPhoto, "dispatch");
+      }
+
+      if (blueCardPhoto) {
+        blueCardPhotoUrl = await uploadPhoto(blueCardPhoto, "blue-cards");
+      }
+
+      // Insert lot into database
+      const { error } = await supabase.from("auction_lots").insert({
+        dispatch_docket_serial: formData.dispatch_docket_serial,
+        dispatch_docket_photo_url: dispatchPhotoUrl,
+        seller_id: formData.seller_id,
+        stock_type_code: formData.stock_type_code,
+        stock_type: formData.stock_type_code, // Legacy field
+        seller_name: "", // Will be populated via join
+        average_weight: formData.average_weight,
+        total_count: parseInt(formData.total_count),
+        blue_card_tag_number: formData.blue_card_tag_number,
+        blue_card_photo_url: blueCardPhotoUrl,
+        sale_status: "pending",
+      });
+
+      if (error) throw error;
+
+      toast.success("Lot created successfully", {
+        description: `Lot ${formData.lot_number} has been added`,
+      });
+
+      // Reset form
+      setFormData({
+        lot_number: "",
+        dispatch_docket_serial: "",
+        seller_id: "",
+        stock_type_code: "",
+        average_weight: "",
+        total_count: "",
+        blue_card_tag_number: "",
+      });
+      setDispatchPhoto(null);
+      setBlueCardPhoto(null);
+    } catch (error: any) {
+      console.error("Error creating lot:", error);
+      toast.error("Failed to create lot", {
+        description: error.message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Create New Lot</CardTitle>
+          <CardDescription>
+            Enter lot details manually or scan dispatch documents
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Photo Capture Section */}
+            <div className="space-y-4">
+              <div className="flex gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowOCR(true)}
+                  className="flex-1"
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  Scan Dispatch Document
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Dispatch Photo */}
+                <div className="space-y-2">
+                  <Label>Dispatch Docket Photo</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      type="file"
+                      ref={dispatchFileInputRef}
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => setDispatchPhoto(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => dispatchFileInputRef.current?.click()}
+                      className="flex-1"
+                    >
+                      <Upload className="mr-2 h-4 w-4" />
+                      {dispatchPhoto ? "Change Photo" : "Upload Photo"}
+                    </Button>
+                  </div>
+                  {dispatchPhoto && (
+                    <p className="text-sm text-muted-foreground">{dispatchPhoto.name}</p>
+                  )}
+                </div>
+
+                {/* Blue Card Photo */}
+                <div className="space-y-2">
+                  <Label>Blue Card Photo (Cattle Only)</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      type="file"
+                      ref={blueCardFileInputRef}
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => setBlueCardPhoto(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => blueCardFileInputRef.current?.click()}
+                      className="flex-1"
+                    >
+                      <Upload className="mr-2 h-4 w-4" />
+                      {blueCardPhoto ? "Change Photo" : "Upload Photo"}
+                    </Button>
+                  </div>
+                  {blueCardPhoto && (
+                    <p className="text-sm text-muted-foreground">{blueCardPhoto.name}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Lot Details */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="lot_number">Lot Number *</Label>
+                <Input
+                  id="lot_number"
+                  value={formData.lot_number}
+                  onChange={(e) => handleInputChange("lot_number", e.target.value)}
+                  placeholder="L001"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="dispatch_docket_serial">Dispatch Docket Serial</Label>
+                <Input
+                  id="dispatch_docket_serial"
+                  value={formData.dispatch_docket_serial}
+                  onChange={(e) => handleInputChange("dispatch_docket_serial", e.target.value)}
+                  placeholder="ABC123456"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Stock Type *</Label>
+                <StockTypeSelect
+                  value={formData.stock_type_code}
+                  onValueChange={(value) => handleInputChange("stock_type_code", value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="total_count">Total Count *</Label>
+                <Input
+                  id="total_count"
+                  type="number"
+                  value={formData.total_count}
+                  onChange={(e) => handleInputChange("total_count", e.target.value)}
+                  placeholder="10"
+                  required
+                  min="1"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="average_weight">Average Weight (kg)</Label>
+                <Input
+                  id="average_weight"
+                  value={formData.average_weight}
+                  onChange={(e) => handleInputChange("average_weight", e.target.value)}
+                  placeholder="350"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="blue_card_tag">Blue Card Tag Number</Label>
+                <Input
+                  id="blue_card_tag"
+                  value={formData.blue_card_tag_number}
+                  onChange={(e) => handleInputChange("blue_card_tag_number", e.target.value)}
+                  placeholder="IE123456789012"
+                />
+              </div>
+            </div>
+
+            {/* Seller Selection */}
+            <div className="space-y-2">
+              <Label>Seller *</Label>
+              <CustomerSearch
+                customerType="seller"
+                onSelect={(customerId) => handleInputChange("seller_id", customerId)}
+                selectedCustomerId={formData.seller_id}
+              />
+            </div>
+
+            {/* Submit Button */}
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating Lot...
+                </>
+              ) : (
+                <>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create Lot
+                </>
+              )}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* OCR Photo Processor */}
+      {showOCR && (
+        <PhotoOCRProcessor
+          onClose={() => setShowOCR(false)}
+          onDataExtracted={handleOCRData}
+        />
+      )}
+    </>
+  );
+};

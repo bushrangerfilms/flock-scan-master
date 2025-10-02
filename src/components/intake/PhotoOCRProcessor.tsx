@@ -1,0 +1,212 @@
+import { useState, useRef } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Camera, Upload, Loader2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface PhotoOCRProcessorProps {
+  onClose: () => void;
+  onDataExtracted: (data: any) => void;
+}
+
+export const PhotoOCRProcessor = ({ onClose, onDataExtracted }: PhotoOCRProcessorProps) => {
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string>("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+
+  const handleFileSelect = (file: File) => {
+    setPhoto(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPhotoPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+        setIsCameraActive(true);
+      }
+    } catch (error) {
+      console.error("Error accessing camera:", error);
+      toast.error("Could not access camera");
+    }
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement("canvas");
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(videoRef.current, 0, 0);
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const file = new File([blob], "capture.jpg", { type: "image/jpeg" });
+            handleFileSelect(file);
+            stopCamera();
+          }
+        }, "image/jpeg");
+      }
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      setIsCameraActive(false);
+    }
+  };
+
+  const processPhoto = async () => {
+    if (!photo) {
+      toast.error("Please select or capture a photo first");
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      // Convert file to base64
+      const reader = new FileReader();
+      reader.readAsDataURL(photo);
+      reader.onloadend = async () => {
+        const base64Image = reader.result as string;
+
+        // Call edge function for OCR processing
+        const { data, error } = await supabase.functions.invoke("read-tag-from-photo", {
+          body: { image: base64Image, document_type: "dispatch" },
+        });
+
+        if (error) throw error;
+
+        if (data?.extracted_data) {
+          onDataExtracted(data.extracted_data);
+        } else {
+          toast.error("Could not extract data from photo");
+        }
+      };
+    } catch (error: any) {
+      console.error("Error processing photo:", error);
+      toast.error("Failed to process photo", {
+        description: error.message,
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Scan Dispatch Document</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {!photoPreview && !isCameraActive && (
+            <div className="flex gap-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={startCamera}
+                className="flex-1"
+              >
+                <Camera className="mr-2 h-4 w-4" />
+                Use Camera
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex-1"
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Upload Photo
+              </Button>
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleFileSelect(file);
+            }}
+            className="hidden"
+          />
+
+          {isCameraActive && (
+            <div className="relative">
+              <video
+                ref={videoRef}
+                className="w-full rounded-lg"
+                autoPlay
+                playsInline
+              />
+              <div className="flex gap-2 mt-4">
+                <Button onClick={capturePhoto} className="flex-1">
+                  <Camera className="mr-2 h-4 w-4" />
+                  Capture
+                </Button>
+                <Button variant="outline" onClick={stopCamera}>
+                  <X className="mr-2 h-4 w-4" />
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {photoPreview && (
+            <div className="space-y-4">
+              <img
+                src={photoPreview}
+                alt="Document preview"
+                className="w-full rounded-lg border"
+              />
+              <div className="flex gap-2">
+                <Button
+                  onClick={processPhoto}
+                  disabled={isProcessing}
+                  className="flex-1"
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    "Extract Data"
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setPhoto(null);
+                    setPhotoPreview("");
+                  }}
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Retake
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
