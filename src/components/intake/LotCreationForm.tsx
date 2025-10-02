@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -22,18 +22,42 @@ interface LotFormData {
 
 interface LotCreationFormProps {
   defaultStockType?: string;
+  initialData?: any;
+  onClearData?: () => void;
 }
 
-export const LotCreationForm = ({ defaultStockType = "SH" }: LotCreationFormProps) => {
+export const LotCreationForm = ({ 
+  defaultStockType = "SH", 
+  initialData = null,
+  onClearData 
+}: LotCreationFormProps) => {
   const [formData, setFormData] = useState<LotFormData>({
-    lot_number: "",
-    dispatch_docket_serial: "",
-    seller_id: "",
-    stock_type_code: defaultStockType,
-    average_weight: "",
-    total_count: "",
-    blue_card_tag_number: "",
+    lot_number: initialData?.lot_number || "",
+    dispatch_docket_serial: initialData?.dispatch_docket_serial || "",
+    seller_id: initialData?.seller_id || "",
+    stock_type_code: initialData?.stock_type_code || defaultStockType,
+    average_weight: initialData?.average_weight || "",
+    total_count: initialData?.total_count || "",
+    blue_card_tag_number: initialData?.blue_card_tag_number || "",
   });
+
+  // Update form when initialData changes
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        lot_number: initialData.lot_number || "",
+        dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+        seller_id: initialData.seller_id || "",
+        stock_type_code: initialData.stock_type_code || defaultStockType,
+        average_weight: initialData.average_weight || "",
+        total_count: initialData.total_count || "",
+        blue_card_tag_number: initialData.blue_card_tag_number || "",
+      });
+      toast.success("Form pre-filled from photo", {
+        description: "Please review and correct any extraction errors"
+      });
+    }
+  }, [initialData, defaultStockType]);
   const [dispatchPhoto, setDispatchPhoto] = useState<File | null>(null);
   const [blueCardPhoto, setBlueCardPhoto] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -138,13 +162,14 @@ export const LotCreationForm = ({ defaultStockType = "SH" }: LotCreationFormProp
         lot_number: "",
         dispatch_docket_serial: "",
         seller_id: "",
-        stock_type_code: "",
+        stock_type_code: defaultStockType,
         average_weight: "",
         total_count: "",
         blue_card_tag_number: "",
       });
       setDispatchPhoto(null);
       setBlueCardPhoto(null);
+      onClearData?.();
     } catch (error: any) {
       console.error("Error creating lot:", error);
       toast.error("Failed to create lot", {

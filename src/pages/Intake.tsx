@@ -6,11 +6,11 @@ import { FileText, Camera } from "lucide-react";
 
 const Intake = () => {
   const [mode, setMode] = useState<"photo" | "manual">("photo");
-  const [showOCR, setShowOCR] = useState(false);
+  const [extractedData, setExtractedData] = useState<any>(null);
 
-  const handleOCRData = (extractedData: any) => {
-    setShowOCR(false);
-    // This will be handled by the PhotoOCRProcessor component
+  const handleOCRData = (data: any) => {
+    setExtractedData(data);
+    setMode("manual");
   };
 
   return (
@@ -48,7 +48,11 @@ const Intake = () => {
           onDataExtracted={handleOCRData}
         />
       ) : (
-        <LotCreationForm defaultStockType="SH" />
+        <LotCreationForm 
+          defaultStockType="SH" 
+          initialData={extractedData}
+          onClearData={() => setExtractedData(null)}
+        />
       )}
     </div>
   );
