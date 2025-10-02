@@ -58,9 +58,7 @@ export default function Admin() {
   const [saleStatusFilter, setSaleStatusFilter] = useState<string>("all");
   const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
   const [formData, setFormData] = useState({
-    auction_name: "",
     auction_date: "",
-    location: "",
     status: "upcoming",
   });
 
@@ -162,9 +160,7 @@ export default function Admin() {
   const handleAddNew = () => {
     setSelectedAuction(null);
     setFormData({
-      auction_name: "",
       auction_date: "",
-      location: "",
       status: "upcoming",
     });
     setIsDialogOpen(true);
@@ -173,9 +169,7 @@ export default function Admin() {
   const handleEdit = (auction: Auction) => {
     setSelectedAuction(auction);
     setFormData({
-      auction_name: auction.auction_name,
       auction_date: auction.auction_date,
-      location: auction.location || "",
       status: auction.status,
     });
     setIsDialogOpen(true);
@@ -204,10 +198,17 @@ export default function Admin() {
     e.preventDefault();
 
     try {
+      const auctionName = format(new Date(formData.auction_date), "EEEE dd/MM/yyyy");
+      const dataToSave = {
+        ...formData,
+        auction_name: auctionName,
+        location: null,
+      };
+
       if (selectedAuction) {
         const { error } = await supabase
           .from("auctions")
-          .update(formData)
+          .update(dataToSave)
           .eq("id", selectedAuction.id);
 
         if (error) throw error;
@@ -215,7 +216,7 @@ export default function Admin() {
       } else {
         const { error } = await supabase
           .from("auctions")
-          .insert(formData);
+          .insert(dataToSave);
 
         if (error) throw error;
         toast.success("Auction created");
@@ -656,30 +657,13 @@ export default function Admin() {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="auction_name">Auction Name</Label>
-              <Input
-                id="auction_name"
-                value={formData.auction_name}
-                onChange={(e) => setFormData({ ...formData, auction_name: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="auction_date">Date</Label>
+              <Label htmlFor="auction_date">Auction Date</Label>
               <Input
                 id="auction_date"
                 type="date"
                 value={formData.auction_date}
                 onChange={(e) => setFormData({ ...formData, auction_date: e.target.value })}
                 required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="location">Location</Label>
-              <Input
-                id="location"
-                value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
               />
             </div>
             <div className="flex gap-3 justify-end">
