@@ -1,126 +1,133 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Edit, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, X, Clock, DollarSign } from "lucide-react";
 import { CustomerSearch } from "@/components/intake/CustomerSearch";
 
-interface LotData {
+interface AuctionLot {
   id: string;
   lot_number: string;
   seller_id: string;
   seller_name: string;
   stock_type: string;
+  stock_type_code: string | null;
   total_count: number;
   average_weight: string | null;
   sale_status: string;
   buyer_id: string | null;
   buyer_name: string | null;
+  buyer_payment_status: string | null;
+  seller_payment_status: string | null;
   sold_price: number | null;
   auction_id: string;
 }
 
+interface Auction {
+  id: string;
+  auction_name: string;
+  auction_date: string;
+  status: string;
+}
+
 export default function Clerk() {
-  const [currentAuction, setCurrentAuction] = useState<any>(null);
-  const [lotNumber, setLotNumber] = useState("");
-  const [currentLot, setCurrentLot] = useState<LotData | null>(null);
+  const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
+  const [allLots, setAllLots] = useState<AuctionLot[]>([]);
+  const [currentLotIndex, setCurrentLotIndex] = useState(0);
+  const [currentLot, setCurrentLot] = useState<AuctionLot | null>(null);
   const [buyerId, setBuyerId] = useState("");
   const [soldPrice, setSoldPrice] = useState("");
-  const [notes, setNotes] = useState("");
-  const [isLoadingLot, setIsLoadingLot] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    document.title = "Clerk View | Irish Mart";
     fetchActiveAuction();
   }, []);
 
+  useEffect(() => {
+    if (!currentAuction) return;
+
+    fetchAuctionLots();
+
+    // Subscribe to realtime updates
+    const channel = supabase
+      .channel('clerk-lot-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'auction_lots',
+          filter: `auction_id=eq.${currentAuction.id}`
+        },
+        () => {
+          fetchAuctionLots();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentAuction]);
+
+  useEffect(() => {
+    if (allLots.length > 0) {
+      const lot = allLots[currentLotIndex];
+      setCurrentLot(lot);
+      setBuyerId(lot?.buyer_id || "");
+      setSoldPrice(lot?.sold_price?.toString() || "");
+    }
+  }, [currentLotIndex, allLots]);
+
   const fetchActiveAuction = async () => {
     try {
-      let { data, error } = await supabase
+      const { data, error } = await supabase
         .from("auctions")
         .select("*")
         .eq("status", "in_progress")
         .maybeSingle();
-
-      if (!data) {
-        const today = new Date().toISOString().split('T')[0];
-        const result = await supabase
-          .from("auctions")
-          .select("*")
-          .eq("auction_date", today)
-          .maybeSingle();
-        data = result.data;
-        error = result.error;
-      }
-
-      if (!data) {
-        const result = await supabase
-          .from("auctions")
-          .select("*")
-          .order("auction_date", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        data = result.data;
-        error = result.error;
-      }
 
       if (error) throw error;
       
       if (data) {
         setCurrentAuction(data);
       } else {
-        toast.error("No auction found", {
-          description: "Please create an auction first",
+        toast.error("No active auction found", {
+          description: "Please create an auction from the Admin page",
         });
       }
     } catch (error: any) {
       toast.error("Error loading auction", {
         description: error.message,
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleLoadLot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lotNumber.trim() || !currentAuction) {
-      toast.error("Missing information", {
-        description: "Please enter a lot number",
-      });
-      return;
-    }
+  const fetchAuctionLots = async () => {
+    if (!currentAuction) return;
 
-    setIsLoadingLot(true);
     try {
       const { data, error } = await supabase
         .from("auction_lots")
         .select("*")
-        .eq("lot_number", lotNumber.toUpperCase().trim())
         .eq("auction_id", currentAuction.id)
-        .maybeSingle();
+        .order("lot_number", { ascending: true });
 
       if (error) throw error;
-
-      if (!data) {
-        toast.error("Lot not found", {
-          description: `No lot found with number ${lotNumber}`,
-        });
-        return;
-      }
-
-      setCurrentLot(data);
-      setBuyerId(data.buyer_id || "");
-      setSoldPrice(data.sold_price?.toString() || "");
-      setNotes("");
+      setAllLots(data || []);
     } catch (error: any) {
-      toast.error("Error loading lot", {
+      toast.error("Error loading lots", {
         description: error.message,
       });
-    } finally {
-      setIsLoadingLot(false);
     }
   };
 
@@ -142,16 +149,21 @@ export default function Clerk() {
           sale_status: "sold",
           buyer_id: buyerId,
           sold_price: price,
+          buyer_payment_status: "unpaid",
+          seller_payment_status: "unpaid",
         })
         .eq("id", currentLot.id);
 
       if (error) throw error;
 
-      toast.success("Sale recorded", {
-        description: `Lot ${currentLot.lot_number} sold for €${price.toFixed(2)}`,
+      toast.success("Sale recorded!", {
+        description: `Lot ${currentLot.lot_number} sold for €${price.toLocaleString()}`,
       });
 
-      resetForm();
+      // Move to next lot
+      if (currentLotIndex < allLots.length - 1) {
+        setCurrentLotIndex(currentLotIndex + 1);
+      }
     } catch (error: any) {
       toast.error("Error recording sale", {
         description: error.message,
@@ -161,7 +173,7 @@ export default function Clerk() {
     }
   };
 
-  const handlePassedIn = async () => {
+  const handleWithdrawn = async () => {
     if (!currentLot) return;
 
     setIsProcessing(true);
@@ -169,7 +181,7 @@ export default function Clerk() {
       const { error } = await supabase
         .from("auction_lots")
         .update({
-          sale_status: "passed_in",
+          sale_status: "withdrawn",
           buyer_id: null,
           sold_price: null,
         })
@@ -177,11 +189,14 @@ export default function Clerk() {
 
       if (error) throw error;
 
-      toast.success("Lot marked as passed in", {
-        description: `Lot ${currentLot.lot_number} did not sell`,
+      toast.success("Lot withdrawn", {
+        description: `Lot ${currentLot.lot_number} marked as withdrawn`,
       });
 
-      resetForm();
+      // Move to next lot
+      if (currentLotIndex < allLots.length - 1) {
+        setCurrentLotIndex(currentLotIndex + 1);
+      }
     } catch (error: any) {
       toast.error("Error processing lot", {
         description: error.message,
@@ -191,130 +206,172 @@ export default function Clerk() {
     }
   };
 
-  const resetForm = () => {
-    setCurrentLot(null);
-    setLotNumber("");
-    setBuyerId("");
-    setSoldPrice("");
-    setNotes("");
+  const handlePaymentStatusChange = async (type: 'buyer' | 'seller', status: string) => {
+    if (!currentLot) return;
+
+    try {
+      const field = type === 'buyer' ? 'buyer_payment_status' : 'seller_payment_status';
+      const { error } = await supabase
+        .from("auction_lots")
+        .update({ [field]: status })
+        .eq("id", currentLot.id);
+
+      if (error) throw error;
+
+      toast.success("Payment status updated");
+    } catch (error: any) {
+      toast.error("Error updating payment status", {
+        description: error.message,
+      });
+    }
   };
 
-  if (!currentLot) {
-    return (
-      <div className="min-h-screen bg-background flex items-start justify-center pt-20">
-        <div className="w-full max-w-2xl px-4">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-2">Clerk View</h1>
-            <p className="text-muted-foreground text-lg">
-              Lot management and sales tracking for auction day
-            </p>
-          </div>
+  const goToPreviousLot = () => {
+    if (currentLotIndex > 0) {
+      setCurrentLotIndex(currentLotIndex - 1);
+    }
+  };
 
-          <Card className="p-8">
-            <div className="flex items-center gap-3 mb-6">
-              <Edit className="h-6 w-6" />
-              <h2 className="text-2xl font-semibold">Enter Lot Number</h2>
-            </div>
-            
-            <form onSubmit={handleLoadLot}>
-              <div className="space-y-3">
-                <Label htmlFor="lotNumber" className="text-base">Lot Number</Label>
-                <div className="flex gap-3">
-                  <Input
-                    id="lotNumber"
-                    value={lotNumber}
-                    onChange={(e) => setLotNumber(e.target.value)}
-                    placeholder="Enter lot number"
-                    className="text-lg h-12"
-                    autoFocus
-                  />
-                  <Button 
-                    type="submit" 
-                    disabled={isLoadingLot}
-                    className="px-8 h-12"
-                  >
-                    {isLoadingLot ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      "Enter"
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </Card>
+  const goToNextLot = () => {
+    if (currentLotIndex < allLots.length - 1) {
+      setCurrentLotIndex(currentLotIndex + 1);
+    }
+  };
+
+  const getSaleStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+      sold: "default",
+      pending: "secondary",
+      withdrawn: "destructive",
+    };
+    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading auction...</p>
         </div>
       </div>
     );
   }
 
+  if (!currentAuction) {
+    return (
+      <div className="flex items-center justify-center min-h-screen p-6">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>No Active Auction</CardTitle>
+            <CardDescription>
+              There is no auction currently in progress. Please create one from the Admin page.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
+  if (allLots.length === 0) {
+    return (
+      <div className="flex items-center justify-center min-h-screen p-6">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>No Lots Available</CardTitle>
+            <CardDescription>
+              No lots have been added to this auction yet. Add lots from the Intake page.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!currentLot) return null;
+
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold">Lot {currentLot.lot_number}</h1>
-            <p className="text-muted-foreground">Record sale details for auction day</p>
-          </div>
-          <div className="flex gap-3">
-            <Button variant="outline">Ready for Sale</Button>
-            <Button variant="outline" onClick={resetForm}>New Lot</Button>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="border-b bg-card">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">Clerk View - {currentAuction.auction_name}</h1>
+              <p className="text-sm text-muted-foreground">
+                Lot {currentLotIndex + 1} of {allLots.length}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={goToPreviousLot}
+                disabled={currentLotIndex === 0}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={goToNextLot}
+                disabled={currentLotIndex === allLots.length - 1}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div className="space-y-6">
-          {/* Auction Day Details */}
-          <Card className="p-6">
-            <h2 className="text-xl font-semibold mb-6">Auction Day Details</h2>
-            <div className="grid grid-cols-4 gap-6">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary mb-1">
-                  {currentLot.seller_name}
-                </div>
-                <div className="text-sm text-muted-foreground">Seller Name</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary mb-1">
-                  {currentLot.stock_type}
-                </div>
-                <div className="text-sm text-muted-foreground">Stock Type</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary mb-1">
-                  {currentLot.total_count}
-                </div>
-                <div className="text-sm text-muted-foreground">Number of Stock</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary mb-1">
-                  {currentLot.average_weight || "-"}
-                </div>
-                <div className="text-sm text-muted-foreground">Average Weight</div>
-              </div>
-            </div>
-          </Card>
-
-          {/* Auction Notes */}
-          <Card className="p-6">
-            <h2 className="text-xl font-semibold mb-4">Auction Notes</h2>
-            <Textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Enter any notes about this sale..."
-              className="min-h-24 resize-none"
-            />
-          </Card>
-
-          {/* Record Sale */}
-          <Card className="p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <span className="text-2xl">$</span>
-              <h2 className="text-xl font-semibold">Record Sale</h2>
-            </div>
-
-            <div className="space-y-6">
+      {/* Main Content */}
+      <div className="container mx-auto p-6 space-y-6">
+        {/* Current Lot Info */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
               <div>
-                <Label className="text-base mb-2 block">Buyer's Name</Label>
+                <CardTitle className="text-3xl">Lot {currentLot.lot_number}</CardTitle>
+                <CardDescription className="text-lg mt-1">
+                  {currentLot.seller_name}
+                </CardDescription>
+              </div>
+              {getSaleStatusBadge(currentLot.sale_status || "pending")}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-6">
+              <div className="text-center p-4 border rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">Stock Type</div>
+                <div className="text-2xl font-bold">{currentLot.stock_type}</div>
+                {currentLot.stock_type_code && (
+                  <div className="text-xs text-muted-foreground mt-1">{currentLot.stock_type_code}</div>
+                )}
+              </div>
+              <div className="text-center p-4 border rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">Count</div>
+                <div className="text-2xl font-bold">{currentLot.total_count}</div>
+              </div>
+              <div className="text-center p-4 border rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">Avg Weight</div>
+                <div className="text-2xl font-bold">{currentLot.average_weight || "N/A"}</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Sale Recording */}
+        <div className="grid grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Record Sale
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label className="mb-2 block">Buyer</Label>
                 <CustomerSearch
                   customerType="buyer"
                   onSelect={setBuyerId}
@@ -323,56 +380,95 @@ export default function Clerk() {
               </div>
 
               <div>
-                <Label className="text-base mb-3 block">Sale Outcome</Label>
-                <div className="grid grid-cols-2 gap-6 items-center">
-                  <div>
-                    <Label className="text-sm mb-2 block">Total Sale Price</Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        €
-                      </span>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={soldPrice}
-                        onChange={(e) => setSoldPrice(e.target.value)}
-                        placeholder="0.00"
-                        className="pl-8 h-12"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-4">
-                    <span className="text-muted-foreground">Or</span>
-                    <Button
-                      variant="outline"
-                      onClick={handlePassedIn}
-                      disabled={isProcessing}
-                      className="flex-1 h-12"
-                    >
-                      <X className="mr-2 h-4 w-4" />
-                      Passed In
-                    </Button>
-                  </div>
+                <Label className="mb-2 block">Sale Price</Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={soldPrice}
+                    onChange={(e) => setSoldPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="pl-8"
+                  />
                 </div>
               </div>
 
-              <Button
-                onClick={handleRecordSale}
-                disabled={isProcessing || !buyerId || !soldPrice}
-                className="w-full h-14 text-lg"
-                size="lg"
-              >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  "Record Sale"
-                )}
-              </Button>
-            </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  onClick={handleRecordSale}
+                  disabled={isProcessing || !buyerId || !soldPrice}
+                  className="w-full"
+                  size="lg"
+                >
+                  <Check className="mr-2 h-4 w-4" />
+                  Sold
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={handleWithdrawn}
+                  disabled={isProcessing}
+                  size="lg"
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Withdrawn
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Payment Status */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Payment Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label className="mb-2 block">Buyer Payment</Label>
+                <Select
+                  value={currentLot.buyer_payment_status || "unpaid"}
+                  onValueChange={(value) => handlePaymentStatusChange('buyer', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="partial">Partial</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="mb-2 block">Seller Payment</Label>
+                <Select
+                  value={currentLot.seller_payment_status || "unpaid"}
+                  onValueChange={(value) => handlePaymentStatusChange('seller', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="partial">Partial</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {currentLot.sold_price && (
+                <div className="pt-4 border-t">
+                  <div className="text-sm text-muted-foreground mb-1">Current Sale Price</div>
+                  <div className="text-2xl font-bold text-primary">
+                    €{currentLot.sold_price.toLocaleString()}
+                  </div>
+                </div>
+              )}
+            </CardContent>
           </Card>
         </div>
       </div>
