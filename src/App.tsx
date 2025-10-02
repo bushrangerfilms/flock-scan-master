@@ -24,27 +24,13 @@ const App = () => (
           <Routes>
             <Route path="/auth" element={<Auth />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Index />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/" element={<Index />} />
+            <Route path="/intake" element={<Intake />} />
             <Route
               path="/admin"
               element={
                 <ProtectedRoute requireRole="admin">
                   <Admin />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/intake"
-              element={
-                <ProtectedRoute requireRole="intake_operator">
-                  <Intake />
                 </ProtectedRoute>
               }
             />
