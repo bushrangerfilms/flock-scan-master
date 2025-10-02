@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -51,16 +49,10 @@ export default function Admin() {
   const [auctionLots, setAuctionLots] = useState<AuctionLot[]>([]);
   const [commissionRates, setCommissionRates] = useState<CommissionRate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedAuction, setSelectedAuction] = useState<Auction | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [stockTypeFilter, setStockTypeFilter] = useState<string>("all");
   const [saleStatusFilter, setSaleStatusFilter] = useState<string>("all");
   const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
-  const [formData, setFormData] = useState({
-    auction_date: "",
-    status: "upcoming",
-  });
 
   useEffect(() => {
     fetchAuctions();
@@ -157,75 +149,26 @@ export default function Admin() {
     }
   };
 
-  const handleAddNew = () => {
-    setSelectedAuction(null);
-    setFormData({
-      auction_date: "",
-      status: "upcoming",
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleEdit = (auction: Auction) => {
-    setSelectedAuction(auction);
-    setFormData({
-      auction_date: auction.auction_date,
-      status: auction.status,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleDelete = async (auctionId: string) => {
-    if (!confirm("Are you sure you want to delete this auction?")) return;
-
+  const handleCreateAuction = async () => {
     try {
+      const today = format(new Date(), "yyyy-MM-dd");
+      const auctionName = format(new Date(), "EEEE dd/MM/yyyy");
+      
       const { error } = await supabase
         .from("auctions")
-        .delete()
-        .eq("id", auctionId);
+        .insert({
+          auction_date: today,
+          auction_name: auctionName,
+          status: "upcoming",
+          location: null,
+        });
 
       if (error) throw error;
-      toast.success("Auction deleted");
+      toast.success("Auction created");
       fetchAuctions();
+      fetchCurrentAuction();
     } catch (error: any) {
-      toast.error("Failed to delete auction", {
-        description: error.message,
-      });
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    try {
-      const auctionName = format(new Date(formData.auction_date), "EEEE dd/MM/yyyy");
-      const dataToSave = {
-        ...formData,
-        auction_name: auctionName,
-        location: null,
-      };
-
-      if (selectedAuction) {
-        const { error } = await supabase
-          .from("auctions")
-          .update(dataToSave)
-          .eq("id", selectedAuction.id);
-
-        if (error) throw error;
-        toast.success("Auction updated");
-      } else {
-        const { error } = await supabase
-          .from("auctions")
-          .insert(dataToSave);
-
-        if (error) throw error;
-        toast.success("Auction created");
-      }
-
-      setIsDialogOpen(false);
-      fetchAuctions();
-    } catch (error: any) {
-      toast.error("Failed to save auction", {
+      toast.error("Failed to create auction", {
         description: error.message,
       });
     }
@@ -314,7 +257,7 @@ export default function Admin() {
           <h1 className="text-3xl font-bold">Auction Management</h1>
           <p className="text-muted-foreground">Manage auction events, track lots, and generate sales statements</p>
         </div>
-        <Button onClick={handleAddNew} className="bg-primary">
+        <Button onClick={handleCreateAuction} className="bg-primary">
           <Plus className="mr-2 h-4 w-4" />
           Create New Auction
         </Button>
@@ -459,7 +402,7 @@ export default function Admin() {
           ) : (
             <Card className="p-12 text-center">
               <p className="text-muted-foreground mb-4">No active auction found</p>
-              <Button onClick={handleAddNew}>
+              <Button onClick={handleCreateAuction}>
                 <Plus className="mr-2 h-4 w-4" />
                 Create First Auction
               </Button>
@@ -537,11 +480,11 @@ export default function Admin() {
               <h3 className="font-semibold text-lg mb-4">Generate Sales Statement</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Customer</Label>
+                  <div className="text-sm font-medium">Customer</div>
                   <Input placeholder="Seán O'Brien (C001)" disabled value="Seán O'Brien (C001)" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Auction Date</Label>
+                  <div className="text-sm font-medium">Auction Date</div>
                   <Input type="date" disabled value="2024-01-20" />
                 </div>
               </div>
@@ -617,7 +560,7 @@ export default function Admin() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Email Address</Label>
+                  <div className="text-sm font-medium">Email Address</div>
                   <Input type="email" value="sean.obrien@gmail.com" />
                 </div>
 
@@ -646,37 +589,6 @@ export default function Admin() {
           </div>
         </TabsContent>
       </Tabs>
-
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{selectedAuction ? "Edit Auction" : "Create Auction"}</DialogTitle>
-            <DialogDescription>
-              {selectedAuction ? "Update auction details" : "Add a new auction"}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="auction_date">Auction Date</Label>
-              <Input
-                id="auction_date"
-                type="date"
-                value={formData.auction_date}
-                onChange={(e) => setFormData({ ...formData, auction_date: e.target.value })}
-                required
-              />
-            </div>
-            <div className="flex gap-3 justify-end">
-              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">
-                {selectedAuction ? "Update" : "Create"}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
