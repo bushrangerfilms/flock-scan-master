@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Search, Check, X, Loader2, Calendar } from "lucide-react";
 import { CustomerSearch } from "@/components/intake/CustomerSearch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface LotData {
   id: string;
@@ -41,8 +40,7 @@ interface Auction {
 }
 
 export default function Clerk() {
-  const [auctions, setAuctions] = useState<Auction[]>([]);
-  const [selectedAuctionId, setSelectedAuctionId] = useState<string>("");
+  const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
   const [lotNumber, setLotNumber] = useState("");
   const [currentLot, setCurrentLot] = useState<LotData | null>(null);
   const [scannedCount, setScannedCount] = useState(0);
@@ -53,27 +51,53 @@ export default function Clerk() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
-    fetchAuctions();
+    fetchActiveAuction();
   }, []);
 
-  const fetchAuctions = async () => {
+  const fetchActiveAuction = async () => {
     try {
-      const { data, error } = await supabase
+      // First try to get an active auction
+      let { data, error } = await supabase
         .from("auctions")
         .select("*")
-        .order("auction_date", { ascending: false });
+        .eq("status", "active")
+        .maybeSingle();
+
+      // If no active auction, get today's auction
+      if (!data) {
+        const today = new Date().toISOString().split('T')[0];
+        const result = await supabase
+          .from("auctions")
+          .select("*")
+          .eq("auction_date", today)
+          .maybeSingle();
+        data = result.data;
+        error = result.error;
+      }
+
+      // If still no auction, get the most recent one
+      if (!data) {
+        const result = await supabase
+          .from("auctions")
+          .select("*")
+          .order("auction_date", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        data = result.data;
+        error = result.error;
+      }
 
       if (error) throw error;
-      setAuctions(data || []);
       
-      // Auto-select today's auction if available
-      const today = new Date().toISOString().split('T')[0];
-      const todayAuction = data?.find(a => a.auction_date === today);
-      if (todayAuction) {
-        setSelectedAuctionId(todayAuction.id);
+      if (data) {
+        setCurrentAuction(data);
+      } else {
+        toast.error("No auction found", {
+          description: "Please create an auction first",
+        });
       }
     } catch (error: any) {
-      toast.error("Error loading auctions", {
+      toast.error("Error loading auction", {
         description: error.message,
       });
     }
@@ -142,9 +166,9 @@ export default function Clerk() {
 
   const handleLoadLot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lotNumber.trim() || !selectedAuctionId) {
+    if (!lotNumber.trim() || !currentAuction) {
       toast.error("Missing information", {
-        description: "Please select an auction first",
+        description: "No active auction available",
       });
       return;
     }
@@ -155,14 +179,14 @@ export default function Clerk() {
         .from("auction_lots")
         .select("*")
         .eq("lot_number", lotNumber.toUpperCase().trim())
-        .eq("auction_id", selectedAuctionId)
+        .eq("auction_id", currentAuction.id)
         .maybeSingle();
 
       if (error) throw error;
 
       if (!data) {
         toast.error("Lot not found", {
-          description: `No lot found with number ${lotNumber} for this auction`,
+          description: `No lot found with number ${lotNumber} for today's auction`,
         });
         return;
       }
@@ -292,61 +316,27 @@ export default function Clerk() {
 
   const commissions = soldPrice && commissionRates ? calculateCommissions(parseFloat(soldPrice)) : null;
 
-  const selectedAuction = auctions.find(a => a.id === selectedAuctionId);
-
   return (
     <div className="container mx-auto px-4 py-6 max-w-4xl">
       <div className="mb-6">
         <h1 className="text-3xl font-bold mb-2">Clerk - Record Sales</h1>
-        <p className="text-muted-foreground">Load a lot and record the sale details</p>
+        {currentAuction && (
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Calendar className="h-4 w-4" />
+            <span>{currentAuction.auction_name} - {new Date(currentAuction.auction_date).toLocaleDateString()}</span>
+            <Badge variant={currentAuction.status === "active" ? "default" : "secondary"}>
+              {currentAuction.status}
+            </Badge>
+          </div>
+        )}
       </div>
 
-      {/* Auction Selection */}
-      {!currentLot && (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Select Auction</CardTitle>
-            <CardDescription>Choose which auction you're clerking for</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <Label>Auction</Label>
-              <Select value={selectedAuctionId} onValueChange={setSelectedAuctionId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select an auction" />
-                </SelectTrigger>
-                <SelectContent>
-                  {auctions.map((auction) => (
-                    <SelectItem key={auction.id} value={auction.id}>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        {auction.auction_name} - {new Date(auction.auction_date).toLocaleDateString()}
-                        <Badge variant={auction.status === "active" ? "default" : "secondary"} className="ml-2">
-                          {auction.status}
-                        </Badge>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Load Lot Form */}
-      {!currentLot && selectedAuctionId && (
+      {!currentLot && currentAuction && (
         <Card>
           <CardHeader>
             <CardTitle>Load Lot</CardTitle>
-            <CardDescription>
-              Enter the lot number to begin recording the sale
-              {selectedAuction && (
-                <span className="block mt-1 text-primary">
-                  Working on: {selectedAuction.auction_name} ({new Date(selectedAuction.auction_date).toLocaleDateString()})
-                </span>
-              )}
-            </CardDescription>
+            <CardDescription>Enter the lot number to begin recording the sale</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLoadLot} className="flex gap-3">
