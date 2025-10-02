@@ -10,6 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -36,6 +38,11 @@ interface Customer {
   bank_account_name: string | null;
   bank_account_number: string | null;
   bank_sort_code: string | null;
+  aims_approved_cattle: boolean;
+  aims_approved_sheep: boolean;
+  ifa_eu_fund_contributor: boolean;
+  vat_registered: boolean;
+  notes: string | null;
 }
 
 interface CustomerDialogProps {
@@ -60,6 +67,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
     bank_account_name: "",
     bank_account_number: "",
     bank_sort_code: "",
+    aims_approved_cattle: false,
+    aims_approved_sheep: false,
+    ifa_eu_fund_contributor: false,
+    vat_registered: false,
+    notes: "",
   });
 
   useEffect(() => {
@@ -78,6 +90,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         bank_account_name: customer.bank_account_name || "",
         bank_account_number: customer.bank_account_number || "",
         bank_sort_code: customer.bank_sort_code || "",
+        aims_approved_cattle: customer.aims_approved_cattle || false,
+        aims_approved_sheep: customer.aims_approved_sheep || false,
+        ifa_eu_fund_contributor: customer.ifa_eu_fund_contributor || false,
+        vat_registered: customer.vat_registered || false,
+        notes: customer.notes || "",
       });
     } else {
       setFormData({
@@ -94,6 +111,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         bank_account_name: "",
         bank_account_number: "",
         bank_sort_code: "",
+        aims_approved_cattle: false,
+        aims_approved_sheep: false,
+        ifa_eu_fund_contributor: false,
+        vat_registered: false,
+        notes: "",
       });
     }
   }, [customer]);
@@ -136,7 +158,12 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
   };
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field === "aims_approved_cattle" || field === "aims_approved_sheep" || 
+        field === "ifa_eu_fund_contributor" || field === "vat_registered") {
+      setFormData((prev) => ({ ...prev, [field]: value === "true" }));
+    } else {
+      setFormData((prev) => ({ ...prev, [field]: value }));
+    }
   };
 
   return (
@@ -154,90 +181,147 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Basic Information */}
           <div className="space-y-4">
-            <h3 className="font-medium">Basic Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="business_name">Full Name *</Label>
+              <Input
+                id="business_name"
+                placeholder="Enter customer name"
+                value={formData.business_name}
+                onChange={(e) => handleChange("business_name", e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="business_name">Business Name *</Label>
+                <Label htmlFor="phone">Phone Number *</Label>
                 <Input
-                  id="business_name"
-                  value={formData.business_name}
-                  onChange={(e) => handleChange("business_name", e.target.value)}
+                  id="phone"
+                  placeholder="+353 86 123 4567"
+                  value={formData.phone}
+                  onChange={(e) => handleChange("phone", e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="contact_name">Contact Name</Label>
-                <Input
-                  id="contact_name"
-                  value={formData.contact_name}
-                  onChange={(e) => handleChange("contact_name", e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">Email Address</Label>
                 <Input
                   id="email"
                   type="email"
+                  placeholder="customer@email.com"
                   value={formData.email}
                   onChange={(e) => handleChange("email", e.target.value)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone</Label>
-                <Input
-                  id="phone"
-                  value={formData.phone}
-                  onChange={(e) => handleChange("phone", e.target.value)}
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="address">Address</Label>
-                <Input
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                />
-              </div>
             </div>
-          </div>
 
-          {/* Farm Details */}
-          <div className="space-y-4">
-            <h3 className="font-medium">Farm Details</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="pic_number">PIC Number</Label>
-                <Input
-                  id="pic_number"
-                  value={formData.pic_number}
-                  onChange={(e) => handleChange("pic_number", e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="herd_number">Herd Number</Label>
+                <Label htmlFor="herd_number">Herd Number *</Label>
                 <Input
                   id="herd_number"
+                  placeholder="C001"
                   value={formData.herd_number}
                   onChange={(e) => handleChange("herd_number", e.target.value)}
+                  required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="flock_number">Flock Number</Label>
+                <Label htmlFor="flock_number">Sheep Designator Number *</Label>
                 <Input
                   id="flock_number"
+                  placeholder="D001"
                   value={formData.flock_number}
                   onChange={(e) => handleChange("flock_number", e.target.value)}
+                  required
                 />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="address">Address</Label>
+              <Textarea
+                id="address"
+                placeholder="Enter customer address"
+                value={formData.address}
+                onChange={(e) => handleChange("address", e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+
+          {/* Approvals & Memberships */}
+          <div className="space-y-4">
+            <h3 className="font-medium">Approvals & Memberships</h3>
+            <div className="space-y-3">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="aims_approved_cattle"
+                  checked={formData.aims_approved_cattle}
+                  onCheckedChange={(checked) => 
+                    handleChange("aims_approved_cattle", checked.toString())
+                  }
+                />
+                <Label htmlFor="aims_approved_cattle" className="font-normal cursor-pointer">
+                  AIMS Approved Cattle
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="aims_approved_sheep"
+                  checked={formData.aims_approved_sheep}
+                  onCheckedChange={(checked) => 
+                    handleChange("aims_approved_sheep", checked.toString())
+                  }
+                />
+                <Label htmlFor="aims_approved_sheep" className="font-normal cursor-pointer">
+                  AIMS Approved Sheep
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="ifa_eu_fund_contributor"
+                  checked={formData.ifa_eu_fund_contributor}
+                  onCheckedChange={(checked) => 
+                    handleChange("ifa_eu_fund_contributor", checked.toString())
+                  }
+                />
+                <Label htmlFor="ifa_eu_fund_contributor" className="font-normal cursor-pointer">
+                  IFA/EU Fund Contributor
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="vat_registered"
+                  checked={formData.vat_registered}
+                  onCheckedChange={(checked) => 
+                    handleChange("vat_registered", checked.toString())
+                  }
+                />
+                <Label htmlFor="vat_registered" className="font-normal cursor-pointer">
+                  VAT Registered
+                </Label>
               </div>
             </div>
           </div>
 
-          {/* Customer Type & Payment */}
-          <div className="space-y-4">
-            <h3 className="font-medium">Account Settings</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea
+              id="notes"
+              placeholder="Additional notes about the customer"
+              value={formData.notes}
+              onChange={(e) => handleChange("notes", e.target.value)}
+              rows={3}
+            />
+          </div>
+
+          {/* Hidden Advanced Fields - Customer Type & Payment */}
+          <div className="hidden space-y-4">
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="customer_type">Customer Type *</Label>
+                <Label htmlFor="customer_type">Customer Type</Label>
                 <Select
                   value={formData.customer_type}
                   onValueChange={(value) => handleChange("customer_type", value)}
@@ -270,41 +354,8 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
             </div>
           </div>
 
-          {/* Bank Details (for sellers) */}
-          {(formData.customer_type === "seller" || formData.customer_type === "both") && (
-            <div className="space-y-4">
-              <h3 className="font-medium">Bank Details (for seller payments)</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="bank_account_name">Account Name</Label>
-                  <Input
-                    id="bank_account_name"
-                    value={formData.bank_account_name}
-                    onChange={(e) => handleChange("bank_account_name", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bank_account_number">Account Number</Label>
-                  <Input
-                    id="bank_account_number"
-                    value={formData.bank_account_number}
-                    onChange={(e) => handleChange("bank_account_number", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bank_sort_code">Sort Code</Label>
-                  <Input
-                    id="bank_sort_code"
-                    value={formData.bank_sort_code}
-                    onChange={(e) => handleChange("bank_sort_code", e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Submit */}
-          <div className="flex gap-3 justify-end">
+          <div className="flex gap-3 justify-end pt-4 border-t">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>

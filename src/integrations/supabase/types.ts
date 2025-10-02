@@ -241,6 +241,8 @@ export type Database = {
         Row: {
           account_status: string
           address: string | null
+          aims_approved_cattle: boolean | null
+          aims_approved_sheep: boolean | null
           bank_account_name: string | null
           bank_account_number: string | null
           bank_sort_code: string | null
@@ -253,15 +255,20 @@ export type Database = {
           flock_number: string | null
           herd_number: string | null
           id: string
+          ifa_eu_fund_contributor: boolean | null
+          notes: string | null
           phone: string | null
           pic_number: string | null
           preferred_payment_method: string | null
           stripe_customer_id: string | null
           updated_at: string | null
+          vat_registered: boolean | null
         }
         Insert: {
           account_status?: string
           address?: string | null
+          aims_approved_cattle?: boolean | null
+          aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_sort_code?: string | null
@@ -274,15 +281,20 @@ export type Database = {
           flock_number?: string | null
           herd_number?: string | null
           id?: string
+          ifa_eu_fund_contributor?: boolean | null
+          notes?: string | null
           phone?: string | null
           pic_number?: string | null
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
           updated_at?: string | null
+          vat_registered?: boolean | null
         }
         Update: {
           account_status?: string
           address?: string | null
+          aims_approved_cattle?: boolean | null
+          aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_sort_code?: string | null
@@ -295,11 +307,14 @@ export type Database = {
           flock_number?: string | null
           herd_number?: string | null
           id?: string
+          ifa_eu_fund_contributor?: boolean | null
+          notes?: string | null
           phone?: string | null
           pic_number?: string | null
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
           updated_at?: string | null
+          vat_registered?: boolean | null
         }
         Relationships: []
       }

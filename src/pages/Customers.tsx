@@ -28,6 +28,11 @@ interface Customer {
   bank_account_number: string | null;
   bank_sort_code: string | null;
   dept_of_agr_verified: boolean;
+  aims_approved_cattle: boolean;
+  aims_approved_sheep: boolean;
+  ifa_eu_fund_contributor: boolean;
+  vat_registered: boolean;
+  notes: string | null;
   created_at: string;
 }
 
