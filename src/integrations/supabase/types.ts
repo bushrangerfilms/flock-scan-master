@@ -14,50 +14,342 @@ export type Database = {
   }
   public: {
     Tables: {
+      aims_submissions: {
+        Row: {
+          api_error: string | null
+          api_request_payload: Json | null
+          api_response: Json | null
+          auction_id: string
+          created_at: string | null
+          id: string
+          submission_date: string
+          submission_status: string
+          updated_at: string | null
+        }
+        Insert: {
+          api_error?: string | null
+          api_request_payload?: Json | null
+          api_response?: Json | null
+          auction_id: string
+          created_at?: string | null
+          id?: string
+          submission_date: string
+          submission_status?: string
+          updated_at?: string | null
+        }
+        Update: {
+          api_error?: string | null
+          api_request_payload?: Json | null
+          api_response?: Json | null
+          auction_id?: string
+          created_at?: string | null
+          id?: string
+          submission_date?: string
+          submission_status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aims_submissions_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auction_lots: {
         Row: {
           auction_date: string
+          auction_id: string | null
           average_weight: string | null
+          blue_card_photo_url: string | null
+          blue_card_tag_number: string | null
+          buyer_commission_amount: number | null
+          buyer_id: string | null
           buyer_name: string | null
+          buyer_payment_status: string | null
           created_at: string | null
+          dispatch_docket_photo_url: string | null
+          dispatch_docket_serial: string | null
           dispatch_number: string | null
           id: string
           lot_number: string
+          sale_status: string | null
+          seller_commission_amount: number | null
+          seller_id: string | null
           seller_name: string
+          seller_payment_status: string | null
           sold_price: number | null
           stock_type: string
+          stock_type_code: string | null
           total_count: number
           updated_at: string | null
         }
         Insert: {
           auction_date?: string
+          auction_id?: string | null
           average_weight?: string | null
+          blue_card_photo_url?: string | null
+          blue_card_tag_number?: string | null
+          buyer_commission_amount?: number | null
+          buyer_id?: string | null
           buyer_name?: string | null
+          buyer_payment_status?: string | null
           created_at?: string | null
+          dispatch_docket_photo_url?: string | null
+          dispatch_docket_serial?: string | null
           dispatch_number?: string | null
           id?: string
           lot_number: string
+          sale_status?: string | null
+          seller_commission_amount?: number | null
+          seller_id?: string | null
           seller_name: string
+          seller_payment_status?: string | null
           sold_price?: number | null
           stock_type: string
+          stock_type_code?: string | null
           total_count: number
           updated_at?: string | null
         }
         Update: {
           auction_date?: string
+          auction_id?: string | null
           average_weight?: string | null
+          blue_card_photo_url?: string | null
+          blue_card_tag_number?: string | null
+          buyer_commission_amount?: number | null
+          buyer_id?: string | null
           buyer_name?: string | null
+          buyer_payment_status?: string | null
           created_at?: string | null
+          dispatch_docket_photo_url?: string | null
+          dispatch_docket_serial?: string | null
           dispatch_number?: string | null
           id?: string
           lot_number?: string
+          sale_status?: string | null
+          seller_commission_amount?: number | null
+          seller_id?: string | null
           seller_name?: string
+          seller_payment_status?: string | null
           sold_price?: number | null
           stock_type?: string
+          stock_type_code?: string | null
           total_count?: number
           updated_at?: string | null
         }
+        Relationships: [
+          {
+            foreignKeyName: "auction_lots_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auction_lots_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auction_lots_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_stock_type_code"
+            columns: ["stock_type_code"]
+            isOneToOne: false
+            referencedRelation: "commission_rates"
+            referencedColumns: ["stock_type_code"]
+          },
+        ]
+      }
+      auctions: {
+        Row: {
+          auction_date: string
+          auction_name: string
+          created_at: string | null
+          id: string
+          location: string | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          auction_date?: string
+          auction_name: string
+          created_at?: string | null
+          id?: string
+          location?: string | null
+          status?: string
+          updated_at?: string | null
+        }
+        Update: {
+          auction_date?: string
+          auction_name?: string
+          created_at?: string | null
+          id?: string
+          location?: string | null
+          status?: string
+          updated_at?: string | null
+        }
         Relationships: []
+      }
+      commission_rates: {
+        Row: {
+          buyer_commission_amount: number
+          buyer_commission_type: string
+          created_at: string | null
+          id: string
+          seller_commission_amount: number
+          seller_commission_type: string
+          stock_type_code: string
+          stock_type_name: string
+          updated_at: string | null
+        }
+        Insert: {
+          buyer_commission_amount: number
+          buyer_commission_type: string
+          created_at?: string | null
+          id?: string
+          seller_commission_amount: number
+          seller_commission_type: string
+          stock_type_code: string
+          stock_type_name: string
+          updated_at?: string | null
+        }
+        Update: {
+          buyer_commission_amount?: number
+          buyer_commission_type?: string
+          created_at?: string | null
+          id?: string
+          seller_commission_amount?: number
+          seller_commission_type?: string
+          stock_type_code?: string
+          stock_type_name?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      customers: {
+        Row: {
+          account_status: string
+          address: string | null
+          bank_account_name: string | null
+          bank_account_number: string | null
+          bank_sort_code: string | null
+          business_name: string
+          contact_name: string | null
+          created_at: string | null
+          customer_type: string
+          dept_of_agr_verified: boolean | null
+          email: string | null
+          flock_number: string | null
+          herd_number: string | null
+          id: string
+          phone: string | null
+          pic_number: string | null
+          preferred_payment_method: string | null
+          stripe_customer_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          account_status?: string
+          address?: string | null
+          bank_account_name?: string | null
+          bank_account_number?: string | null
+          bank_sort_code?: string | null
+          business_name: string
+          contact_name?: string | null
+          created_at?: string | null
+          customer_type: string
+          dept_of_agr_verified?: boolean | null
+          email?: string | null
+          flock_number?: string | null
+          herd_number?: string | null
+          id?: string
+          phone?: string | null
+          pic_number?: string | null
+          preferred_payment_method?: string | null
+          stripe_customer_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          account_status?: string
+          address?: string | null
+          bank_account_name?: string | null
+          bank_account_number?: string | null
+          bank_sort_code?: string | null
+          business_name?: string
+          contact_name?: string | null
+          created_at?: string | null
+          customer_type?: string
+          dept_of_agr_verified?: boolean | null
+          email?: string | null
+          flock_number?: string | null
+          herd_number?: string | null
+          id?: string
+          phone?: string | null
+          pic_number?: string | null
+          preferred_payment_method?: string | null
+          stripe_customer_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      pass_out_cards: {
+        Row: {
+          auction_id: string
+          card_status: string
+          customer_id: string
+          generated_at: string | null
+          id: string
+          lot_ids: string[]
+          total_amount_paid: number
+          used_at: string | null
+        }
+        Insert: {
+          auction_id: string
+          card_status?: string
+          customer_id: string
+          generated_at?: string | null
+          id?: string
+          lot_ids: string[]
+          total_amount_paid: number
+          used_at?: string | null
+        }
+        Update: {
+          auction_id?: string
+          card_status?: string
+          customer_id?: string
+          generated_at?: string | null
+          id?: string
+          lot_ids?: string[]
+          total_amount_paid?: number
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pass_out_cards_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pass_out_cards_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -108,6 +400,76 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "scanned_tags_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "auction_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transactions: {
+        Row: {
+          amount: number
+          auction_id: string
+          created_at: string | null
+          customer_id: string
+          id: string
+          lot_id: string | null
+          notes: string | null
+          payment_method: string | null
+          payment_status: string
+          stripe_charge_id: string | null
+          stripe_payment_intent_id: string | null
+          transaction_type: string
+          updated_at: string | null
+        }
+        Insert: {
+          amount: number
+          auction_id: string
+          created_at?: string | null
+          customer_id: string
+          id?: string
+          lot_id?: string | null
+          notes?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          stripe_charge_id?: string | null
+          stripe_payment_intent_id?: string | null
+          transaction_type: string
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number
+          auction_id?: string
+          created_at?: string | null
+          customer_id?: string
+          id?: string
+          lot_id?: string | null
+          notes?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          stripe_charge_id?: string | null
+          stripe_payment_intent_id?: string | null
+          transaction_type?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_lot_id_fkey"
             columns: ["lot_id"]
             isOneToOne: false
             referencedRelation: "auction_lots"
