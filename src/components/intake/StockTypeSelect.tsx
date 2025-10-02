@@ -40,9 +40,9 @@ export const StockTypeSelect = ({ value, onValueChange }: StockTypeSelectProps) 
   };
 
   return (
-    <Select value={value} onValueChange={onValueChange}>
+    <Select value={value} onValueChange={onValueChange} defaultValue={value}>
       <SelectTrigger>
-        <SelectValue placeholder="Select stock type" />
+        <SelectValue placeholder="Select sheep type" />
       </SelectTrigger>
       <SelectContent>
         {stockTypes.map((type) => (

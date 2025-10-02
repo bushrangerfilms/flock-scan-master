@@ -20,12 +20,16 @@ interface LotFormData {
   blue_card_tag_number?: string;
 }
 
-export const LotCreationForm = () => {
+interface LotCreationFormProps {
+  defaultStockType?: string;
+}
+
+export const LotCreationForm = ({ defaultStockType = "SH" }: LotCreationFormProps) => {
   const [formData, setFormData] = useState<LotFormData>({
     lot_number: "",
     dispatch_docket_serial: "",
     seller_id: "",
-    stock_type_code: "",
+    stock_type_code: defaultStockType,
     average_weight: "",
     total_count: "",
     blue_card_tag_number: "",
