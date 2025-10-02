@@ -85,7 +85,8 @@ export default function Admin() {
       const { error } = await supabase.auth.signInWithOtp({
         email: newUserEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/`,
+          emailRedirectTo: 'flockscan://auth/callback',
+          shouldCreateUser: true,
           data: {
             full_name: newUserEmail.split("@")[0],
           },
@@ -95,7 +96,7 @@ export default function Admin() {
       if (error) throw error;
 
       toast.success("User Added", {
-        description: `Verification code sent to ${newUserEmail}`,
+        description: `Magic link sent to ${newUserEmail}`,
       });
       
       setNewUserEmail("");
@@ -211,7 +212,7 @@ export default function Admin() {
                   <DialogHeader>
                     <DialogTitle>Add New User</DialogTitle>
                     <DialogDescription>
-                      Enter the email address. A verification code will be sent.
+                      Enter the email address. A magic link will be sent.
                     </DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleAddUser} className="space-y-4">

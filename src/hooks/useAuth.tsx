@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
+import { initializeDeepLinkListener } from "@/utils/deepLinkHandler";
 
 type AppRole = "admin" | "scanner_operator" | "clerk" | "intake_operator";
 
@@ -26,6 +28,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Initialize deep link listener for native apps
+    if (Capacitor.isNativePlatform()) {
+      initializeDeepLinkListener();
+    }
+
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
