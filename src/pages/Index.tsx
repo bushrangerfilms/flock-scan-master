@@ -1,13 +1,117 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState, useEffect } from "react";
+import { LotEntry } from "@/components/LotEntry";
+import { ScanningInterface } from "@/components/ScanningInterface";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 const Index = () => {
+  const [currentLot, setCurrentLot] = useState<any>(null);
+  const [scannedCount, setScannedCount] = useState(0);
+
+  const fetchLotData = async (lotNumber: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("auction_lots")
+        .select("*")
+        .eq("lot_number", lotNumber)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        toast.error("Lot Not Found", {
+          description: `No lot found with number ${lotNumber}. Please check and try again.`,
+        });
+        return null;
+      }
+
+      return data;
+    } catch (error) {
+      console.error("Error fetching lot:", error);
+      toast.error("Error", {
+        description: "Could not fetch lot data. Please try again.",
+      });
+      return null;
+    }
+  };
+
+  const fetchScannedCount = async (lotId: string) => {
+    try {
+      const { count, error } = await supabase
+        .from("scanned_tags")
+        .select("*", { count: "exact", head: true })
+        .eq("lot_id", lotId);
+
+      if (error) throw error;
+
+      return count || 0;
+    } catch (error) {
+      console.error("Error fetching scanned count:", error);
+      return 0;
+    }
+  };
+
+  const handleLotSubmit = async (lotNumber: string) => {
+    const lot = await fetchLotData(lotNumber);
+    if (lot) {
+      const count = await fetchScannedCount(lot.id);
+      setScannedCount(count);
+      setCurrentLot(lot);
+    }
+  };
+
+  const handleNewLot = () => {
+    setCurrentLot(null);
+    setScannedCount(0);
+  };
+
+  const handleTagScanned = async () => {
+    if (currentLot) {
+      const count = await fetchScannedCount(currentLot.id);
+      setScannedCount(count);
+    }
+  };
+
+  // Set up realtime subscription for scanned tags
+  useEffect(() => {
+    if (!currentLot) return;
+
+    const channel = supabase
+      .channel("scanned-tags-changes")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "scanned_tags",
+          filter: `lot_id=eq.${currentLot.id}`,
+        },
+        () => {
+          handleTagScanned();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentLot]);
+
+  if (!currentLot) {
+    return <LotEntry onLotSubmit={handleLotSubmit} />;
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
-    </div>
+    <ScanningInterface
+      lotId={currentLot.id}
+      lotNumber={currentLot.lot_number}
+      sellerName={currentLot.seller_name}
+      stockType={currentLot.stock_type}
+      totalCount={currentLot.total_count}
+      scannedCount={scannedCount}
+      onNewLot={handleNewLot}
+      onTagScanned={handleTagScanned}
+    />
   );
 };
 
