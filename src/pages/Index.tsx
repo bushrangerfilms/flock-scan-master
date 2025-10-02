@@ -8,6 +8,11 @@ const Index = () => {
   const [currentLot, setCurrentLot] = useState<any>(null);
   const [scannedCount, setScannedCount] = useState(0);
 
+  // Set page title
+  useEffect(() => {
+    document.title = "Scan Tags - Irish Mart";
+  }, []);
+
   const fetchLotData = async (lotNumber: string) => {
     try {
       const { data, error } = await supabase
