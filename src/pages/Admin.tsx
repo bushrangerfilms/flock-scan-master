@@ -27,21 +27,35 @@ interface AuctionLot {
   seller_name: string;
   dispatch_number: string | null;
   stock_type: string;
+  stock_type_code: string | null;
   total_count: number;
   average_weight: string | null;
   sold_price: number | null;
   buyer_name: string | null;
   buyer_payment_status: string | null;
   seller_payment_status: string | null;
+  sale_status: string | null;
+}
+
+interface CommissionRate {
+  stock_type_code: string;
+  stock_type_name: string;
+  buyer_commission_type: string;
+  buyer_commission_amount: number;
+  seller_commission_type: string;
+  seller_commission_amount: number;
 }
 
 export default function Admin() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [auctionLots, setAuctionLots] = useState<AuctionLot[]>([]);
+  const [commissionRates, setCommissionRates] = useState<CommissionRate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedAuction, setSelectedAuction] = useState<Auction | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [stockTypeFilter, setStockTypeFilter] = useState<string>("all");
+  const [saleStatusFilter, setSaleStatusFilter] = useState<string>("all");
   const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
   const [formData, setFormData] = useState({
     auction_name: "",
@@ -53,13 +67,49 @@ export default function Admin() {
   useEffect(() => {
     fetchAuctions();
     fetchCurrentAuction();
+    fetchCommissionRates();
   }, []);
 
   useEffect(() => {
     if (currentAuction) {
       fetchAuctionLots(currentAuction.id);
+
+      // Subscribe to realtime updates for auction lots
+      const channel = supabase
+        .channel('auction-lots-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'auction_lots',
+            filter: `auction_id=eq.${currentAuction.id}`
+          },
+          () => {
+            console.log('Auction lot changed, refreshing...');
+            fetchAuctionLots(currentAuction.id);
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
   }, [currentAuction]);
+
+  const fetchCommissionRates = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("commission_rates")
+        .select("*");
+
+      if (error) throw error;
+      setCommissionRates(data || []);
+    } catch (error) {
+      console.error("Error fetching commission rates:", error);
+    }
+  };
 
   const fetchAuctions = async () => {
     try {
@@ -83,10 +133,10 @@ export default function Admin() {
       const { data, error } = await supabase
         .from("auctions")
         .select("*")
-        .eq("status", "active")
-        .single();
+        .eq("status", "in_progress")
+        .maybeSingle();
 
-      if (error && error.code !== 'PGRST116') throw error;
+      if (error) throw error;
       setCurrentAuction(data);
     } catch (error) {
       console.error("Error fetching current auction:", error);
@@ -181,12 +231,19 @@ export default function Admin() {
   };
 
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, "default" | "secondary" | "outline"> = {
+    const variants: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
       upcoming: "secondary",
-      active: "default",
+      in_progress: "default",
       completed: "outline",
+      cancelled: "destructive",
     };
-    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+    const labels: Record<string, string> = {
+      in_progress: "Active",
+      upcoming: "Upcoming",
+      completed: "Completed",
+      cancelled: "Cancelled",
+    };
+    return <Badge variant={variants[status] || "outline"}>{labels[status] || status}</Badge>;
   };
 
   const getPaymentStatusBadge = (status: string | null) => {
@@ -196,20 +253,48 @@ export default function Admin() {
     return <Badge variant="outline">{status}</Badge>;
   };
 
-  const calculateStats = () => {
-    const totalSales = auctionLots.reduce((sum, lot) => sum + (lot.sold_price || 0), 0);
-    const totalCommission = 0; // Calculate based on commission rates
-    const completedLots = auctionLots.filter(lot => lot.sold_price).length;
-    const totalLots = auctionLots.length;
+  const calculateCommission = (lot: AuctionLot): number => {
+    if (!lot.sold_price || !lot.stock_type_code) return 0;
+    
+    const rate = commissionRates.find(r => r.stock_type_code === lot.stock_type_code);
+    if (!rate) return 0;
 
-    return { totalSales, totalCommission, completedLots, totalLots };
+    const buyerCommission = rate.buyer_commission_type === 'percentage' 
+      ? (lot.sold_price * rate.buyer_commission_amount) / 100
+      : rate.buyer_commission_amount;
+
+    const sellerCommission = rate.seller_commission_type === 'percentage'
+      ? (lot.sold_price * rate.seller_commission_amount) / 100
+      : rate.seller_commission_amount;
+
+    return buyerCommission + sellerCommission;
   };
 
-  const filteredLots = auctionLots.filter(lot =>
-    lot.lot_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    lot.seller_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    lot.stock_type.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const calculateStats = () => {
+    const soldLots = auctionLots.filter(lot => lot.sold_price);
+    const totalSales = soldLots.reduce((sum, lot) => sum + (lot.sold_price || 0), 0);
+    const totalCommission = soldLots.reduce((sum, lot) => sum + calculateCommission(lot), 0);
+    const soldCount = soldLots.length;
+    const pendingCount = auctionLots.filter(lot => !lot.sold_price || lot.sale_status === 'pending').length;
+    const totalLots = auctionLots.length;
+
+    return { totalSales, totalCommission, soldCount, pendingCount, totalLots };
+  };
+
+  const filteredLots = auctionLots.filter(lot => {
+    const matchesSearch = lot.lot_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      lot.seller_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      lot.stock_type.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesStockType = stockTypeFilter === "all" || lot.stock_type_code === stockTypeFilter;
+    const matchesSaleStatus = saleStatusFilter === "all" || 
+      (saleStatusFilter === "sold" && lot.sold_price) ||
+      (saleStatusFilter === "pending" && (!lot.sold_price || lot.sale_status === 'pending'));
+
+    return matchesSearch && matchesStockType && matchesSaleStatus;
+  });
+
+  const uniqueStockTypes = Array.from(new Set(auctionLots.map(lot => lot.stock_type_code).filter(Boolean)));
 
   const stats = calculateStats();
 
@@ -242,27 +327,31 @@ export default function Admin() {
         </TabsList>
 
         <TabsContent value="current" className="space-y-6">
-          {currentAuction || true ? (
+          {currentAuction ? (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <Card className="p-6">
                   <div className="text-sm text-muted-foreground mb-2">Total Sales</div>
-                  <div className="text-3xl font-bold text-primary">€{stats.totalSales.toLocaleString() || '6,700'}</div>
+                  <div className="text-3xl font-bold text-primary">€{stats.totalSales.toLocaleString()}</div>
                 </Card>
                 <Card className="p-6">
                   <div className="text-sm text-muted-foreground mb-2">Total Commission</div>
-                  <div className="text-3xl font-bold text-primary">€{stats.totalCommission || '335'}</div>
+                  <div className="text-3xl font-bold text-primary">€{stats.totalCommission.toFixed(2)}</div>
                 </Card>
                 <Card className="p-6">
-                  <div className="text-sm text-muted-foreground mb-2">Lots Status</div>
-                  <div className="text-3xl font-bold">{stats.completedLots}/{stats.totalLots || '2/3'}</div>
+                  <div className="text-sm text-muted-foreground mb-2">Sold Lots</div>
+                  <div className="text-3xl font-bold text-green-600">{stats.soldCount}/{stats.totalLots}</div>
+                </Card>
+                <Card className="p-6">
+                  <div className="text-sm text-muted-foreground mb-2">Pending Lots</div>
+                  <div className="text-3xl font-bold text-amber-600">{stats.pendingCount}</div>
                 </Card>
               </div>
 
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <h2 className="text-xl font-semibold">
-                    Auction Day Table - {currentAuction ? format(new Date(currentAuction.auction_date), "EEEE dd/MM/yyyy") : "Saturday 20/01/2024"}
+                    {currentAuction.auction_name} - {format(new Date(currentAuction.auction_date), "EEEE dd/MM/yyyy")}
                   </h2>
                   <div className="flex gap-2">
                     <div className="relative">
@@ -274,9 +363,25 @@ export default function Admin() {
                         className="pl-9 w-64"
                       />
                     </div>
-                    <Button variant="outline" size="icon">
-                      <Filter className="h-4 w-4" />
-                    </Button>
+                    <select
+                      value={stockTypeFilter}
+                      onChange={(e) => setStockTypeFilter(e.target.value)}
+                      className="px-3 py-2 border rounded-md text-sm"
+                    >
+                      <option value="all">All Stock Types</option>
+                      {uniqueStockTypes.map(code => (
+                        <option key={code} value={code}>{code}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={saleStatusFilter}
+                      onChange={(e) => setSaleStatusFilter(e.target.value)}
+                      className="px-3 py-2 border rounded-md text-sm"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="sold">Sold</option>
+                      <option value="pending">Pending</option>
+                    </select>
                   </div>
                 </div>
 
@@ -298,86 +403,52 @@ export default function Admin() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredLots.length > 0 ? filteredLots.map((lot) => (
-                        <TableRow key={lot.id}>
-                          <TableCell className="font-medium">{lot.lot_number}</TableCell>
-                          <TableCell>{lot.seller_name}</TableCell>
-                          <TableCell>{lot.dispatch_number || "-"}</TableCell>
-                          <TableCell>{lot.stock_type}</TableCell>
-                          <TableCell>{lot.total_count}</TableCell>
-                          <TableCell>{lot.average_weight || "-"}</TableCell>
-                          <TableCell>{lot.sold_price ? `€${lot.sold_price.toLocaleString()}` : "-"}</TableCell>
-                          <TableCell>{lot.buyer_name || "-"}</TableCell>
-                          <TableCell>{getPaymentStatusBadge(lot.buyer_payment_status)}</TableCell>
-                          <TableCell>
-                            {lot.buyer_payment_status === "paid" ? (
-                              <Badge variant="default">Released</Badge>
-                            ) : (
-                              <span className="text-muted-foreground">Held</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {lot.seller_payment_status === "paid" && (
-                              <Button variant="ghost" size="sm">
-                                <Eye className="h-4 w-4 mr-1" />
-                                View
-                              </Button>
-                            )}
-                            {!lot.seller_payment_status && <span className="text-muted-foreground">N/A</span>}
+                      {filteredLots.length > 0 ? (
+                        filteredLots.map((lot) => (
+                          <TableRow key={lot.id}>
+                            <TableCell className="font-medium">{lot.lot_number}</TableCell>
+                            <TableCell>{lot.seller_name}</TableCell>
+                            <TableCell>{lot.dispatch_number || "-"}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{lot.stock_type}</Badge>
+                            </TableCell>
+                            <TableCell>{lot.total_count}</TableCell>
+                            <TableCell>{lot.average_weight || "-"}</TableCell>
+                            <TableCell>
+                              {lot.sold_price ? (
+                                <span className="font-semibold text-green-600">€{lot.sold_price.toLocaleString()}</span>
+                              ) : (
+                                <span className="text-muted-foreground">-</span>
+                              )}
+                            </TableCell>
+                            <TableCell>{lot.buyer_name || "-"}</TableCell>
+                            <TableCell>{getPaymentStatusBadge(lot.buyer_payment_status)}</TableCell>
+                            <TableCell>
+                              {lot.buyer_payment_status === "paid" ? (
+                                <Badge variant="default">Released</Badge>
+                              ) : (
+                                <span className="text-muted-foreground">Held</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {lot.seller_payment_status === "paid" && (
+                                <Button variant="ghost" size="sm">
+                                  <Eye className="h-4 w-4 mr-1" />
+                                  View
+                                </Button>
+                              )}
+                              {!lot.seller_payment_status && <span className="text-muted-foreground">N/A</span>}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                            {auctionLots.length === 0 
+                              ? "No lots added yet. Create lots via the Intake page."
+                              : "No lots match your filters."}
                           </TableCell>
                         </TableRow>
-                      )) : (
-                        <>
-                          <TableRow>
-                            <TableCell className="font-medium">L001</TableCell>
-                            <TableCell>Seán O'Brien</TableCell>
-                            <TableCell>D2024001</TableCell>
-                            <TableCell>Angus Bulls</TableCell>
-                            <TableCell>10</TableCell>
-                            <TableCell>650kg</TableCell>
-                            <TableCell>€2,500</TableCell>
-                            <TableCell>Mary Murphy</TableCell>
-                            <TableCell><Badge variant="default">Paid</Badge></TableCell>
-                            <TableCell><Badge variant="default">Released</Badge></TableCell>
-                            <TableCell>
-                              <Button variant="ghost" size="sm">
-                                <Eye className="h-4 w-4 mr-1" />
-                                View
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell className="font-medium">L002</TableCell>
-                            <TableCell>Patrick Kelly</TableCell>
-                            <TableCell>D2024002</TableCell>
-                            <TableCell>Friesian Heifers</TableCell>
-                            <TableCell>25</TableCell>
-                            <TableCell>420kg</TableCell>
-                            <TableCell>-</TableCell>
-                            <TableCell>-</TableCell>
-                            <TableCell><Badge variant="secondary">Pending</Badge></TableCell>
-                            <TableCell><span className="text-muted-foreground">Held</span></TableCell>
-                            <TableCell><span className="text-muted-foreground">N/A</span></TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell className="font-medium">L003</TableCell>
-                            <TableCell>Mary Murphy</TableCell>
-                            <TableCell>D2024003</TableCell>
-                            <TableCell>Charolais Cows with Calves</TableCell>
-                            <TableCell>5</TableCell>
-                            <TableCell>550kg</TableCell>
-                            <TableCell>€4,200</TableCell>
-                            <TableCell>Tom Byrne</TableCell>
-                            <TableCell><Badge variant="default">Paid</Badge></TableCell>
-                            <TableCell><Badge variant="default">Released</Badge></TableCell>
-                            <TableCell>
-                              <Button variant="ghost" size="sm">
-                                <Eye className="h-4 w-4 mr-1" />
-                                View
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        </>
                       )}
                     </TableBody>
                   </Table>
@@ -401,8 +472,8 @@ export default function Admin() {
             Auction History
           </h2>
           <div className="space-y-4">
-            {auctions.filter(a => a.status !== 'active').length > 0 ? (
-              auctions.filter(a => a.status !== 'active').map((auction) => (
+            {auctions.filter(a => a.status !== 'in_progress').length > 0 ? (
+              auctions.filter(a => a.status !== 'in_progress').map((auction) => (
                 <Card key={auction.id} className="p-6">
                   <div className="flex justify-between items-start">
                     <div>

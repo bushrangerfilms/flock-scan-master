@@ -43,7 +43,7 @@ export default function Clerk() {
       let { data, error } = await supabase
         .from("auctions")
         .select("*")
-        .eq("status", "active")
+        .eq("status", "in_progress")
         .maybeSingle();
 
       if (!data) {
