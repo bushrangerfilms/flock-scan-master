@@ -13,7 +13,14 @@ interface LotEntryProps {
 
 export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
   const [lotNumber, setLotNumber] = useState("");
-  const { isConnected, deviceName, connectReader, disconnectReader } = useEIDReader();
+  const { 
+    isConnected, 
+    deviceName, 
+    batteryLevel, 
+    connectReader, 
+    disconnectReader,
+    isScanning 
+  } = useEIDReader();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,28 +33,47 @@ export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
     try {
       await connectReader();
       toast.success("EID Reader Connected", {
-        description: "Ready to scan tags",
+        description: deviceName || "Ready to scan tags",
       });
-    } catch (error) {
+    } catch (error: any) {
       toast.error("Connection Failed", {
-        description: "Could not connect to EID reader. Please try again.",
+        description: error.message || "Could not connect to EID reader. Please ensure Bluetooth is enabled and the reader is powered on.",
       });
     }
+  };
+
+  const handleDisconnect = () => {
+    disconnectReader();
+    toast.info("EID Reader Disconnected");
   };
 
   return (
     <div className="min-h-screen p-6 flex flex-col">
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
           <h1 className="mb-0">EID Tag Scanning</h1>
           
           {/* EID Reader Status */}
           <div className="flex items-center gap-3">
             {isConnected ? (
-              <Badge variant="default" className="h-10 px-4 bg-primary text-primary-foreground">
-                <Circle className="w-3 h-3 mr-2 fill-current animate-pulse" />
-                {deviceName || "EID Reader Connected"}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge 
+                  variant="default" 
+                  className={`h-10 px-4 bg-primary text-primary-foreground ${isScanning ? 'animate-pulse' : ''}`}
+                >
+                  <Circle className="w-3 h-3 mr-2 fill-current" />
+                  {deviceName || "EID Reader"}
+                  {batteryLevel !== null && ` • ${batteryLevel}%`}
+                </Badge>
+                <Button
+                  onClick={handleDisconnect}
+                  variant="outline"
+                  size="sm"
+                  className="h-10"
+                >
+                  Disconnect
+                </Button>
+              </div>
             ) : (
               <Button
                 onClick={handleConnect}
@@ -62,7 +88,10 @@ export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
           </div>
         </div>
         <p className="text-muted-foreground text-lg">
-          Enter lot number to begin EID scanning for auction day
+          {isConnected 
+            ? "EID reader connected - scan tags or enter lot number to begin"
+            : "Enter lot number to begin EID scanning for auction day"
+          }
         </p>
       </div>
 

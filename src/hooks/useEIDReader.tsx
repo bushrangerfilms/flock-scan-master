@@ -1,11 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 
-// Extend Navigator interface for Web Serial API
+// Extend Navigator interface for Web Bluetooth API
 declare global {
   interface Navigator {
-    serial: {
-      requestPort: (options?: any) => Promise<any>;
-      getPorts: () => Promise<any[]>;
+    bluetooth: {
+      requestDevice: (options?: any) => Promise<any>;
     };
   }
 }
@@ -13,45 +12,81 @@ declare global {
 interface EIDReaderHook {
   isConnected: boolean;
   deviceName: string | null;
+  batteryLevel: number | null;
   connectReader: () => Promise<void>;
   disconnectReader: () => void;
+  isScanning: boolean;
 }
 
 export const useEIDReader = (): EIDReaderHook => {
   const [isConnected, setIsConnected] = useState(false);
   const [deviceName, setDeviceName] = useState<string | null>(null);
-  const [port, setPort] = useState<any | null>(null);
+  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [device, setDevice] = useState<any>(null);
+  const [characteristic, setCharacteristic] = useState<any>(null);
+
+  // Allflex AWR250 Bluetooth specifications
+  const READER_SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb'; // Common UART service
+  const READER_CHAR_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb'; // Common UART characteristic
+  const BATTERY_SERVICE_UUID = '0000180f-0000-1000-8000-00805f9b34fb';
+  const BATTERY_CHAR_UUID = '00002a19-0000-1000-8000-00805f9b34fb';
 
   const connectReader = useCallback(async () => {
     try {
-      // Check if Web Serial API is available
-      if (!('serial' in navigator)) {
-        throw new Error('Web Serial API not supported in this browser');
+      if (!navigator.bluetooth) {
+        throw new Error('Web Bluetooth API not supported in this browser');
       }
 
-      // Request a serial port (USB connection)
-      const selectedPort = await (navigator as any).serial.requestPort({
+      console.log('Requesting Bluetooth device...');
+      
+      // Request device with AWR250 filter
+      const selectedDevice = await navigator.bluetooth.requestDevice({
         filters: [
-          // Allflex AWR250 USB VID/PID - you may need to adjust these
-          { usbVendorId: 0x067B }, // Common FTDI chip vendor ID
-        ]
+          { namePrefix: 'AWR' }, // Allflex readers typically start with AWR
+          { namePrefix: 'Allflex' },
+        ],
+        optionalServices: [READER_SERVICE_UUID, BATTERY_SERVICE_UUID]
       });
 
-      // Open the serial port with typical EID reader settings
-      await selectedPort.open({ 
-        baudRate: 9600,
-        dataBits: 8,
-        stopBits: 1,
-        parity: 'none'
-      });
+      console.log('Device selected:', selectedDevice.name);
+      setDeviceName(selectedDevice.name || 'EID Reader');
 
-      const info = selectedPort.getInfo();
-      setPort(selectedPort);
+      // Connect to GATT server
+      const server = await selectedDevice.gatt?.connect();
+      if (!server) throw new Error('Failed to connect to GATT server');
+
+      console.log('Connected to GATT server');
+
+      // Get primary service for EID data
+      const service = await server.getPrimaryService(READER_SERVICE_UUID);
+      const char = await service.getCharacteristic(READER_CHAR_UUID);
+      
+      // Start notifications for incoming EID data
+      await char.startNotifications();
+      char.addEventListener('characteristicvaluechanged', handleEIDData);
+      
+      setCharacteristic(char);
+
+      // Try to read battery level
+      try {
+        const batteryService = await server.getPrimaryService(BATTERY_SERVICE_UUID);
+        const batteryChar = await batteryService.getCharacteristic(BATTERY_CHAR_UUID);
+        const batteryValue = await batteryChar.readValue();
+        const level = batteryValue.getUint8(0);
+        setBatteryLevel(level);
+        console.log('Battery level:', level + '%');
+      } catch (e) {
+        console.log('Battery service not available');
+      }
+
+      // Handle disconnection
+      selectedDevice.addEventListener('gattserverdisconnected', handleDisconnect);
+
+      setDevice(selectedDevice);
       setIsConnected(true);
-      setDeviceName(`EID Reader (${info.usbProductId || 'Unknown'})`);
-
-      // Set up reader for incoming data
-      startReading(selectedPort);
+      
+      console.log('EID Reader connected successfully');
 
     } catch (error) {
       console.error('Error connecting to EID reader:', error);
@@ -59,48 +94,81 @@ export const useEIDReader = (): EIDReaderHook => {
     }
   }, []);
 
-  const startReading = async (serialPort: any) => {
-    try {
-      const reader = serialPort.readable?.getReader();
-      if (!reader) return;
+  const handleEIDData = (event: Event) => {
+    const target = event.target as any;
+    const value = target.value;
+    
+    if (!value) return;
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        
-        // Process the EID tag data
-        if (value) {
-          const tagData = new TextDecoder().decode(value);
-          console.log('EID Tag scanned:', tagData);
-          
-          // Dispatch custom event that can be listened to in ScanningInterface
-          window.dispatchEvent(new CustomEvent('eid-scanned', { 
-            detail: { tagNumber: tagData.trim() } 
-          }));
-        }
-      }
-    } catch (error) {
-      console.error('Error reading from EID reader:', error);
+    // Parse EID tag data
+    const decoder = new TextDecoder();
+    const tagData = decoder.decode(value);
+    
+    console.log('Raw EID data received:', tagData);
+
+    // AWR250 typically sends 15 or 16 digit EID numbers
+    // Format might include prefix bytes - extract the actual number
+    const eidMatch = tagData.match(/\d{15,16}/);
+    
+    if (eidMatch) {
+      const eidNumber = eidMatch[0];
+      console.log('EID Tag scanned:', eidNumber);
+      
+      // Flash scanning indicator
+      setIsScanning(true);
+      setTimeout(() => setIsScanning(false), 500);
+      
+      // Dispatch event for the scanning interface
+      window.dispatchEvent(new CustomEvent('eid-scanned', { 
+        detail: { tagNumber: eidNumber } 
+      }));
+    } else {
+      console.log('Could not parse EID number from data');
     }
+  };
+
+  const handleDisconnect = () => {
+    console.log('EID Reader disconnected');
+    setIsConnected(false);
+    setDeviceName(null);
+    setBatteryLevel(null);
+    setDevice(null);
+    setCharacteristic(null);
   };
 
   const disconnectReader = useCallback(async () => {
     try {
-      if (port) {
-        await port.close();
-        setPort(null);
-        setIsConnected(false);
-        setDeviceName(null);
+      if (characteristic) {
+        await characteristic.stopNotifications();
+        characteristic.removeEventListener('characteristicvaluechanged', handleEIDData);
       }
+      
+      if (device?.gatt?.connected) {
+        device.gatt.disconnect();
+      }
+      
+      handleDisconnect();
+      console.log('EID Reader disconnected by user');
     } catch (error) {
       console.error('Error disconnecting EID reader:', error);
     }
-  }, [port]);
+  }, [device, characteristic]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (device?.gatt?.connected) {
+        device.gatt.disconnect();
+      }
+    };
+  }, [device]);
 
   return {
     isConnected,
     deviceName,
+    batteryLevel,
     connectReader,
     disconnectReader,
+    isScanning,
   };
 };
