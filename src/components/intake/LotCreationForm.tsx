@@ -100,14 +100,22 @@ export const LotCreationForm = () => {
         blueCardPhotoUrl = await uploadPhoto(blueCardPhoto, "blue-cards");
       }
 
+      // Get seller name for the required field
+      const { data: sellerData } = await supabase
+        .from("customers")
+        .select("business_name")
+        .eq("id", formData.seller_id)
+        .single();
+
       // Insert lot into database
       const { error } = await supabase.from("auction_lots").insert({
+        lot_number: formData.lot_number,
         dispatch_docket_serial: formData.dispatch_docket_serial,
         dispatch_docket_photo_url: dispatchPhotoUrl,
         seller_id: formData.seller_id,
+        seller_name: sellerData?.business_name || "",
         stock_type_code: formData.stock_type_code,
-        stock_type: formData.stock_type_code, // Legacy field
-        seller_name: "", // Will be populated via join
+        stock_type: formData.stock_type_code,
         average_weight: formData.average_weight,
         total_count: parseInt(formData.total_count),
         blue_card_tag_number: formData.blue_card_tag_number,
