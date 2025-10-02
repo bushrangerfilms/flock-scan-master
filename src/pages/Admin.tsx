@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { Calendar, Edit, Trash2, Plus, Search, Filter, Eye } from "lucide-react";
 import { format } from "date-fns";
@@ -193,11 +194,22 @@ export default function Admin() {
     return <Badge variant={variants[status] || "outline"}>{labels[status] || status}</Badge>;
   };
 
-  const getPaymentStatusBadge = (status: string | null) => {
-    if (!status) return <span className="text-muted-foreground">-</span>;
-    if (status === "paid") return <Badge variant="default">Paid</Badge>;
-    if (status === "pending") return <Badge variant="secondary">Pending</Badge>;
-    return <Badge variant="outline">{status}</Badge>;
+  const getSaleStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+      sold: "default",
+      pending: "secondary",
+      withdrawn: "destructive",
+    };
+    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+  };
+
+  const getPaymentBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+      paid: "default",
+      unpaid: "destructive",
+      partial: "secondary",
+    };
+    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
   };
 
   const calculateCommission = (lot: AuctionLot): number => {
@@ -275,133 +287,64 @@ export default function Admin() {
 
         <TabsContent value="current" className="space-y-6">
           {currentAuction ? (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <Card className="p-6">
-                  <div className="text-sm text-muted-foreground mb-2">Total Sales</div>
-                  <div className="text-3xl font-bold text-primary">€{stats.totalSales.toLocaleString()}</div>
-                </Card>
-                <Card className="p-6">
-                  <div className="text-sm text-muted-foreground mb-2">Total Commission</div>
-                  <div className="text-3xl font-bold text-primary">€{stats.totalCommission.toFixed(2)}</div>
-                </Card>
-                <Card className="p-6">
-                  <div className="text-sm text-muted-foreground mb-2">Sold Lots</div>
-                  <div className="text-3xl font-bold text-green-600">{stats.soldCount}/{stats.totalLots}</div>
-                </Card>
-                <Card className="p-6">
-                  <div className="text-sm text-muted-foreground mb-2">Pending Lots</div>
-                  <div className="text-3xl font-bold text-amber-600">{stats.pendingCount}</div>
-                </Card>
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <h2 className="text-xl font-semibold">
-                    {currentAuction.auction_name} - {format(new Date(currentAuction.auction_date), "EEEE dd/MM/yyyy")}
-                  </h2>
-                  <div className="flex gap-2">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        placeholder="Search lots..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 w-64"
-                      />
-                    </div>
-                    <select
-                      value={stockTypeFilter}
-                      onChange={(e) => setStockTypeFilter(e.target.value)}
-                      className="px-3 py-2 border rounded-md text-sm"
-                    >
-                      <option value="all">All Stock Types</option>
-                      {uniqueStockTypes.map(code => (
-                        <option key={code} value={code}>{code}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={saleStatusFilter}
-                      onChange={(e) => setSaleStatusFilter(e.target.value)}
-                      className="px-3 py-2 border rounded-md text-sm"
-                    >
-                      <option value="all">All Status</option>
-                      <option value="sold">Sold</option>
-                      <option value="pending">Pending</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="border rounded-lg">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {currentAuction.auction_name}
+                </CardTitle>
+                <CardDescription>
+                  {format(new Date(currentAuction.auction_date), "EEEE dd/MM/yyyy")} - Read-only view of current auction lots
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[calc(100vh-250px)]">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Lot</TableHead>
+                        <TableHead>Lot #</TableHead>
+                        <TableHead>Date</TableHead>
                         <TableHead>Seller</TableHead>
-                        <TableHead>Dispatch number</TableHead>
-                        <TableHead>Stock type</TableHead>
-                        <TableHead>Number of stock</TableHead>
-                        <TableHead>Average Weight</TableHead>
-                        <TableHead>Sold price</TableHead>
                         <TableHead>Buyer</TableHead>
-                        <TableHead>Paid status</TableHead>
-                        <TableHead>Released</TableHead>
-                        <TableHead>Seller Statement</TableHead>
+                        <TableHead>Stock Type</TableHead>
+                        <TableHead>Count</TableHead>
+                        <TableHead>Avg Weight</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead>Sale Status</TableHead>
+                        <TableHead>Buyer Payment</TableHead>
+                        <TableHead>Seller Payment</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredLots.length > 0 ? (
-                        filteredLots.map((lot) => (
+                      {auctionLots.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={11} className="text-center text-muted-foreground">
+                            No auction lots found
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        auctionLots.map((lot) => (
                           <TableRow key={lot.id}>
                             <TableCell className="font-medium">{lot.lot_number}</TableCell>
+                            <TableCell>{format(new Date(currentAuction.auction_date), "dd/MM/yyyy")}</TableCell>
                             <TableCell>{lot.seller_name}</TableCell>
-                            <TableCell>{lot.dispatch_number || "-"}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{lot.stock_type}</Badge>
-                            </TableCell>
+                            <TableCell>{lot.buyer_name || "-"}</TableCell>
+                            <TableCell>{lot.stock_type}</TableCell>
                             <TableCell>{lot.total_count}</TableCell>
                             <TableCell>{lot.average_weight || "-"}</TableCell>
                             <TableCell>
-                              {lot.sold_price ? (
-                                <span className="font-semibold text-green-600">€{lot.sold_price.toLocaleString()}</span>
-                              ) : (
-                                <span className="text-muted-foreground">-</span>
-                              )}
+                              {lot.sold_price ? `€${lot.sold_price.toLocaleString()}` : "-"}
                             </TableCell>
-                            <TableCell>{lot.buyer_name || "-"}</TableCell>
-                            <TableCell>{getPaymentStatusBadge(lot.buyer_payment_status)}</TableCell>
-                            <TableCell>
-                              {lot.buyer_payment_status === "paid" ? (
-                                <Badge variant="default">Released</Badge>
-                              ) : (
-                                <span className="text-muted-foreground">Held</span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {lot.seller_payment_status === "paid" && (
-                                <Button variant="ghost" size="sm">
-                                  <Eye className="h-4 w-4 mr-1" />
-                                  View
-                                </Button>
-                              )}
-                              {!lot.seller_payment_status && <span className="text-muted-foreground">N/A</span>}
-                            </TableCell>
+                            <TableCell>{getSaleStatusBadge(lot.sale_status || "pending")}</TableCell>
+                            <TableCell>{getPaymentBadge(lot.buyer_payment_status || "unpaid")}</TableCell>
+                            <TableCell>{getPaymentBadge(lot.seller_payment_status || "unpaid")}</TableCell>
                           </TableRow>
                         ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
-                            {auctionLots.length === 0 
-                              ? "No lots added yet. Create lots via the Intake page."
-                              : "No lots match your filters."}
-                          </TableCell>
-                        </TableRow>
                       )}
                     </TableBody>
                   </Table>
-                </div>
-              </div>
-            </>
+                </ScrollArea>
+              </CardContent>
+            </Card>
           ) : (
             <Card className="p-12 text-center">
               <p className="text-muted-foreground mb-4">No active auction found</p>
