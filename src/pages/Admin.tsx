@@ -1,290 +1,241 @@
 import { useState, useEffect } from "react";
-import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { UserPlus, Search, LogOut } from "lucide-react";
+import { Calendar, Edit, Trash2, Plus } from "lucide-react";
+import { format } from "date-fns";
 
-type AppRole = "admin" | "scanner_operator" | "clerk" | "intake_operator";
-
-interface UserProfile {
+interface Auction {
   id: string;
-  email: string;
-  full_name: string | null;
-  role: AppRole | null;
+  auction_name: string;
+  auction_date: string;
+  location: string | null;
+  status: string;
+  created_at: string;
 }
 
 export default function Admin() {
-  const { user, signOut } = useAuth();
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [auctions, setAuctions] = useState<Auction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [newUserEmail, setNewUserEmail] = useState("");
-  const [isAddingUser, setIsAddingUser] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedAuction, setSelectedAuction] = useState<Auction | null>(null);
+  const [formData, setFormData] = useState({
+    auction_name: "",
+    auction_date: "",
+    location: "",
+    status: "upcoming",
+  });
 
   useEffect(() => {
-    fetchUsers();
+    fetchAuctions();
   }, []);
 
-  const fetchUsers = async () => {
+  const fetchAuctions = async () => {
     try {
-      const { data: profilesData, error: profilesError } = await supabase
-        .from("profiles")
-        .select("*");
+      const { data, error } = await supabase
+        .from("auctions")
+        .select("*")
+        .order("auction_date", { ascending: false });
 
-      if (profilesError) throw profilesError;
-
-      const { data: rolesData, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("*");
-
-      if (rolesError) throw rolesError;
-
-      const usersWithRoles = profilesData.map((profile) => {
-        const userRole = rolesData.find((role) => role.user_id === profile.id);
-        return {
-          ...profile,
-          role: userRole?.role || null,
-        };
-      });
-
-      setUsers(usersWithRoles);
+      if (error) throw error;
+      setAuctions(data || []);
     } catch (error) {
-      console.error("Error fetching users:", error);
-      toast.error("Error loading users");
+      console.error("Error fetching auctions:", error);
+      toast.error("Failed to load auctions");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleAddUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsAddingUser(true);
+  const handleAddNew = () => {
+    setSelectedAuction(null);
+    setFormData({
+      auction_name: "",
+      auction_date: "",
+      location: "",
+      status: "upcoming",
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleEdit = (auction: Auction) => {
+    setSelectedAuction(auction);
+    setFormData({
+      auction_name: auction.auction_name,
+      auction_date: auction.auction_date,
+      location: auction.location || "",
+      status: auction.status,
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleDelete = async (auctionId: string) => {
+    if (!confirm("Are you sure you want to delete this auction?")) return;
 
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: newUserEmail,
-        options: {
-          emailRedirectTo: 'flockscan://auth/callback',
-          shouldCreateUser: true,
-          data: {
-            full_name: newUserEmail.split("@")[0],
-          },
-        },
-      });
+      const { error } = await supabase
+        .from("auctions")
+        .delete()
+        .eq("id", auctionId);
 
       if (error) throw error;
-
-      toast.success("User Added", {
-        description: `Magic link sent to ${newUserEmail}`,
-      });
-      
-      setNewUserEmail("");
-      setDialogOpen(false);
-      
-      // Refresh users list after a delay
-      setTimeout(fetchUsers, 2000);
+      toast.success("Auction deleted");
+      fetchAuctions();
     } catch (error: any) {
-      toast.error("Error", {
-        description: error.message || "Could not add user.",
+      toast.error("Failed to delete auction", {
+        description: error.message,
       });
-    } finally {
-      setIsAddingUser(false);
     }
   };
 
-  const handleRoleChange = async (userId: string, newRole: AppRole) => {
-    // Prevent removing own admin role
-    if (userId === user?.id && newRole !== "admin") {
-      toast.error("Cannot change your own admin role");
-      return;
-    }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
     try {
-      // Check if user already has a role
-      const { data: existingRole } = await supabase
-        .from("user_roles")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (existingRole) {
-        // Update existing role
+      if (selectedAuction) {
         const { error } = await supabase
-          .from("user_roles")
-          .update({ role: newRole })
-          .eq("user_id", userId);
+          .from("auctions")
+          .update(formData)
+          .eq("id", selectedAuction.id);
 
         if (error) throw error;
+        toast.success("Auction updated");
       } else {
-        // Insert new role
         const { error } = await supabase
-          .from("user_roles")
-          .insert({ user_id: userId, role: newRole });
+          .from("auctions")
+          .insert(formData);
 
         if (error) throw error;
+        toast.success("Auction created");
       }
 
-      toast.success("Role Updated");
-      fetchUsers();
+      setIsDialogOpen(false);
+      fetchAuctions();
     } catch (error: any) {
-      toast.error("Error", {
-        description: error.message || "Could not update role.",
+      toast.error("Failed to save auction", {
+        description: error.message,
       });
     }
   };
 
-  const getRoleBadgeVariant = (role: AppRole | null) => {
-    if (!role) return "outline";
-    const variants: Record<AppRole, "default" | "secondary" | "destructive" | "outline"> = {
-      admin: "destructive",
-      scanner_operator: "default",
-      clerk: "secondary",
-      intake_operator: "outline",
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "outline"> = {
+      upcoming: "secondary",
+      active: "default",
+      completed: "outline",
     };
-    return variants[role];
+    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
   };
-
-  const filteredUsers = users.filter((u) =>
-    u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    u.full_name?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex items-center justify-center p-8">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">User Management</h1>
-          <p className="text-muted-foreground">Manage user accounts and roles</p>
-        </div>
-
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <CardTitle>Users</CardTitle>
-                <CardDescription>
-                  Total: {users.length} registered users
-                </CardDescription>
-              </div>
-              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Add New User
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New User</DialogTitle>
-                    <DialogDescription>
-                      Enter the email address. A magic link will be sent.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleAddUser} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="new-email">Email Address</Label>
-                      <Input
-                        id="new-email"
-                        type="email"
-                        placeholder="user@example.com"
-                        value={newUserEmail}
-                        onChange={(e) => setNewUserEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={isAddingUser}>
-                      {isAddingUser ? "Sending..." : "Send Invitation"}
-                    </Button>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search users..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {filteredUsers.map((userProfile) => (
-                <div
-                  key={userProfile.id}
-                  className="flex flex-col md:flex-row md:items-center justify-between p-4 border rounded-lg gap-4"
-                >
-                  <div className="flex-1">
-                    <p className="font-medium">{userProfile.email}</p>
-                    {userProfile.full_name && (
-                      <p className="text-sm text-muted-foreground">
-                        {userProfile.full_name}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-4">
-                    {userProfile.role && (
-                      <Badge variant={getRoleBadgeVariant(userProfile.role)}>
-                        {userProfile.role.replace("_", " ")}
-                      </Badge>
-                    )}
-                    <Select
-                      value={userProfile.role || ""}
-                      onValueChange={(value) =>
-                        handleRoleChange(userProfile.id, value as AppRole)
-                      }
-                    >
-                      <SelectTrigger className="w-48">
-                        <SelectValue placeholder="Assign role" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="scanner_operator">Scanner Operator</SelectItem>
-                        <SelectItem value="clerk">Clerk</SelectItem>
-                        <SelectItem value="intake_operator">Intake Operator</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Auctions</h1>
+        <Button onClick={handleAddNew}>
+          <Plus className="mr-2 h-4 w-4" />
+          Create Auction
+        </Button>
       </div>
+
+      <div className="border rounded-lg">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Auction Name</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Location</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {auctions.map((auction) => (
+              <TableRow key={auction.id}>
+                <TableCell className="font-medium">{auction.auction_name}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    {format(new Date(auction.auction_date), "MMM dd, yyyy")}
+                  </div>
+                </TableCell>
+                <TableCell>{auction.location || "-"}</TableCell>
+                <TableCell>{getStatusBadge(auction.status)}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => handleEdit(auction)}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => handleDelete(auction.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedAuction ? "Edit Auction" : "Create Auction"}</DialogTitle>
+            <DialogDescription>
+              {selectedAuction ? "Update auction details" : "Add a new auction"}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="auction_name">Auction Name</Label>
+              <Input
+                id="auction_name"
+                value={formData.auction_name}
+                onChange={(e) => setFormData({ ...formData, auction_name: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="auction_date">Date</Label>
+              <Input
+                id="auction_date"
+                type="date"
+                value={formData.auction_date}
+                onChange={(e) => setFormData({ ...formData, auction_date: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="location">Location</Label>
+              <Input
+                id="location"
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">
+                {selectedAuction ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
