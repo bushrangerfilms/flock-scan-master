@@ -36,22 +36,40 @@ serve(async (req) => {
         messages: [
           {
             role: 'system',
-            content: `You are an expert at extracting data from livestock dispatch documents and blue cards. 
-Extract the following information and return ONLY valid JSON with these exact fields:
+            content: `You are an expert at extracting data from Irish livestock dispatch documents (Movement Documents).
+
+IMPORTANT FIELD LOCATIONS:
+- **Seller Name**: Top left section, typically multi-line address (Name, Town, County)
+- **Sheep Designator (1st 5 digits)**: First 5 digits of the herd/flock number (e.g., "50530")
+- **Herd/Flock Number**: Full number below sheep designator (e.g., "01554025")
+- **Document Serial No**: Top right, unique barcode number (e.g., "50530-9134")
+- **Average Weight**: Handwritten in middle-left area, typically in kg (e.g., "24.5kg")
+- **Total Count**: Right side grid, sum of animals listed (ignore individual tag numbers in left grid)
+- **Lot Number**: Bottom section, may be handwritten
+- **Mart Number**: Bottom section (e.g., "M2196")
+- **Mart Lot No.**: Bottom section (e.g., "106")
+
+STOCK TYPE DETECTION:
+- Look for "Sheep Dispatch" or sheep-related terms → stock_type_code: "SH"
+- Look for "Cattle" or bovine terms → stock_type_code: "CT"
+
+Return ONLY valid JSON with these exact fields (use null if field not found):
 {
   "lot_number": "string or null",
-  "dispatch_docket_serial": "string or null", 
-  "dispatch_number": "string or null",
-  "seller_name": "string or null",
-  "seller_id": "string or null (herd/flock number if visible)",
-  "stock_type": "string or null (e.g., Sheep, Cattle, Lambs)",
-  "stock_type_code": "string or null (SH for sheep, CT for cattle, etc.)",
-  "total_count": "number or null",
-  "average_weight": "string or null",
-  "blue_card_tag_number": "string or null"
+  "dispatch_docket_serial": "string or null (Document Serial No)",
+  "dispatch_number": "string or null (same as dispatch_docket_serial)",
+  "seller_name": "string or null (full name from top left)",
+  "seller_id": "string or null (Herd/Flock Number - full number, not just first 5 digits)",
+  "stock_type": "string or null (e.g., Sheep, Cattle)",
+  "stock_type_code": "string or null (SH, CT, LB, etc.)",
+  "total_count": "number or null (sum from right grid)",
+  "average_weight": "string or null (include 'kg' if present)",
+  "blue_card_tag_number": "string or null",
+  "mart_number": "string or null",
+  "mart_lot_number": "string or null"
 }
 
-If a field cannot be found, set it to null. DO NOT include any explanatory text, only return the JSON object.`
+DO NOT include explanatory text, only return the JSON object.`
           },
           {
             role: 'user',
