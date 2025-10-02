@@ -6,6 +6,7 @@ import { Camera, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { TagConfirmDialog } from "./TagConfirmDialog";
+import { CameraView } from "./CameraView";
 
 interface ScanningInterfaceProps {
   lotId: string;
@@ -33,10 +34,8 @@ export const ScanningInterface = ({
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [detectedTagNumber, setDetectedTagNumber] = useState("");
+  const [showCamera, setShowCamera] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     // Auto-focus input for scanner
@@ -96,62 +95,18 @@ export const ScanningInterface = ({
     handleScanSubmit(eidInput, 'manual');
   };
 
-  const handleCameraClick = async () => {
-    try {
-      setIsProcessingPhoto(true);
-      
-      // Request camera access
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
-      });
-      
-      streamRef.current = stream;
-      
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        
-        // Auto-capture after a brief delay
-        setTimeout(() => {
-          capturePhoto();
-        }, 1000);
-      }
-    } catch (error) {
-      console.error('Camera access error:', error);
-      toast.error("Camera Access Denied", {
-        description: "Please allow camera access to scan tags via photo.",
-      });
-      setIsProcessingPhoto(false);
-    }
+  const handleCameraClick = () => {
+    setShowCamera(true);
   };
 
-  const capturePhoto = async () => {
-    if (!videoRef.current || !canvasRef.current) return;
-
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    const context = canvas.getContext('2d');
-
-    if (!context) return;
-
-    // Set canvas dimensions to match video
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    // Draw video frame to canvas
-    context.drawImage(video, 0, 0);
-
-    // Stop camera stream
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-
-    // Convert canvas to base64
-    const imageData = canvas.toDataURL('image/jpeg', 0.8);
-
-    // Send to AI for processing
+  const handleCameraCapture = async (imageData: string) => {
+    setShowCamera(false);
+    setIsProcessingPhoto(true);
     await processPhotoWithAI(imageData);
+  };
+
+  const handleCameraClose = () => {
+    setShowCamera(false);
   };
 
   const processPhotoWithAI = async (imageData: string) => {
@@ -160,11 +115,22 @@ export const ScanningInterface = ({
         body: { imageData }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Edge function error:', error);
+        throw error;
+      }
 
-      if (data.error) {
+      if (data?.error) {
         toast.error("Tag Reading Failed", {
           description: data.error,
+        });
+        setIsProcessingPhoto(false);
+        return;
+      }
+
+      if (!data?.tagNumber) {
+        toast.error("No Tag Detected", {
+          description: "Could not read a tag number. Please try again.",
         });
         setIsProcessingPhoto(false);
         return;
@@ -193,7 +159,6 @@ export const ScanningInterface = ({
   const handleCancelTag = () => {
     setConfirmDialogOpen(false);
     setDetectedTagNumber("");
-    // Allow user to retake photo
   };
 
   const isComplete = scannedCount >= totalCount;
@@ -267,11 +232,15 @@ export const ScanningInterface = ({
             <Camera className="w-6 h-6" />
           </Button>
         </form>
-        
-        {/* Hidden camera elements */}
-        <video ref={videoRef} className="hidden" playsInline />
-        <canvas ref={canvasRef} className="hidden" />
       </Card>
+
+      {/* Camera View */}
+      {showCamera && (
+        <CameraView
+          onCapture={handleCameraCapture}
+          onClose={handleCameraClose}
+        />
+      )}
 
       {/* Tag Confirmation Dialog */}
       <TagConfirmDialog

@@ -36,14 +36,14 @@ serve(async (req) => {
         messages: [
           {
             role: 'system',
-            content: 'You are an expert at reading EID (Electronic Identification) tags from livestock. Extract ONLY the tag number from the image. The tag number is usually a series of digits, sometimes with letters. Return ONLY the tag number, nothing else. If you cannot read a tag number, respond with "ERROR: Cannot read tag".'
+            content: 'You are an expert at reading EID (Electronic Identification) tags from livestock. Extract ONLY the tag number from the image. The tag number is usually a series of digits, sometimes with letters. Return ONLY the tag number, nothing else. If you cannot read a tag number, respond with "ERROR".'
           },
           {
             role: 'user',
             content: [
               {
                 type: 'text',
-                text: 'What is the EID tag number in this image? Return only the number.'
+                text: 'What is the EID tag number visible in this image? Return only the number with no other text.'
               },
               {
                 type: 'image_url',
@@ -79,16 +79,19 @@ serve(async (req) => {
     }
 
     const data = await response.json();
+    console.log('AI response:', JSON.stringify(data));
+    
     const tagNumber = data.choices?.[0]?.message?.content?.trim();
 
-    if (!tagNumber || tagNumber.includes('ERROR')) {
+    if (!tagNumber || tagNumber.includes('ERROR') || tagNumber.toLowerCase().includes('cannot')) {
+      console.log('Could not extract tag number from response');
       return new Response(
-        JSON.stringify({ error: 'Could not read tag number from image. Please try again or enter manually.' }),
+        JSON.stringify({ error: 'Could not read tag number from image. Please ensure the tag is clearly visible and try again.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log('Tag number extracted:', tagNumber);
+    console.log('Successfully extracted tag number:', tagNumber);
 
     return new Response(
       JSON.stringify({ tagNumber }),
