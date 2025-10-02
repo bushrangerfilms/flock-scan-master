@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Search, Check, X, Loader2, Calendar } from "lucide-react";
+import { Edit, Loader2, X } from "lucide-react";
 import { CustomerSearch } from "@/components/intake/CustomerSearch";
 
 interface LotData {
@@ -15,38 +15,22 @@ interface LotData {
   seller_id: string;
   seller_name: string;
   stock_type: string;
-  stock_type_code: string;
   total_count: number;
   average_weight: string | null;
   sale_status: string;
   buyer_id: string | null;
+  buyer_name: string | null;
   sold_price: number | null;
-}
-
-interface CommissionRate {
-  stock_type_code: string;
-  stock_type_name: string;
-  buyer_commission_type: string;
-  buyer_commission_amount: number;
-  seller_commission_type: string;
-  seller_commission_amount: number;
-}
-
-interface Auction {
-  id: string;
-  auction_name: string;
-  auction_date: string;
-  status: string;
+  auction_id: string;
 }
 
 export default function Clerk() {
-  const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
+  const [currentAuction, setCurrentAuction] = useState<any>(null);
   const [lotNumber, setLotNumber] = useState("");
   const [currentLot, setCurrentLot] = useState<LotData | null>(null);
-  const [scannedCount, setScannedCount] = useState(0);
-  const [commissionRates, setCommissionRates] = useState<CommissionRate | null>(null);
   const [buyerId, setBuyerId] = useState("");
   const [soldPrice, setSoldPrice] = useState("");
+  const [notes, setNotes] = useState("");
   const [isLoadingLot, setIsLoadingLot] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -56,14 +40,12 @@ export default function Clerk() {
 
   const fetchActiveAuction = async () => {
     try {
-      // First try to get an active auction
       let { data, error } = await supabase
         .from("auctions")
         .select("*")
         .eq("status", "active")
         .maybeSingle();
 
-      // If no active auction, get today's auction
       if (!data) {
         const today = new Date().toISOString().split('T')[0];
         const result = await supabase
@@ -75,7 +57,6 @@ export default function Clerk() {
         error = result.error;
       }
 
-      // If still no auction, get the most recent one
       if (!data) {
         const result = await supabase
           .from("auctions")
@@ -103,72 +84,11 @@ export default function Clerk() {
     }
   };
 
-  useEffect(() => {
-    if (currentLot) {
-      fetchScannedCount();
-      fetchCommissionRates();
-      
-      // Set up realtime subscription for scanned count
-      const channel = supabase
-        .channel("clerk-scanned-tags")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "scanned_tags",
-            filter: `lot_id=eq.${currentLot.id}`,
-          },
-          () => {
-            fetchScannedCount();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }
-  }, [currentLot]);
-
-  const fetchScannedCount = async () => {
-    if (!currentLot) return;
-    
-    try {
-      const { count, error } = await supabase
-        .from("scanned_tags")
-        .select("*", { count: "exact", head: true })
-        .eq("lot_id", currentLot.id);
-
-      if (error) throw error;
-      setScannedCount(count || 0);
-    } catch (error) {
-      console.error("Error fetching scanned count:", error);
-    }
-  };
-
-  const fetchCommissionRates = async () => {
-    if (!currentLot) return;
-
-    try {
-      const { data, error } = await supabase
-        .from("commission_rates")
-        .select("*")
-        .eq("stock_type_code", currentLot.stock_type_code)
-        .single();
-
-      if (error) throw error;
-      setCommissionRates(data);
-    } catch (error) {
-      console.error("Error fetching commission rates:", error);
-    }
-  };
-
   const handleLoadLot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lotNumber.trim() || !currentAuction) {
       toast.error("Missing information", {
-        description: "No active auction available",
+        description: "Please enter a lot number",
       });
       return;
     }
@@ -186,7 +106,7 @@ export default function Clerk() {
 
       if (!data) {
         toast.error("Lot not found", {
-          description: `No lot found with number ${lotNumber} for today's auction`,
+          description: `No lot found with number ${lotNumber}`,
         });
         return;
       }
@@ -194,6 +114,7 @@ export default function Clerk() {
       setCurrentLot(data);
       setBuyerId(data.buyer_id || "");
       setSoldPrice(data.sold_price?.toString() || "");
+      setNotes("");
     } catch (error: any) {
       toast.error("Error loading lot", {
         description: error.message,
@@ -203,33 +124,7 @@ export default function Clerk() {
     }
   };
 
-  const calculateCommissions = (price: number) => {
-    if (!commissionRates || !currentLot) return { buyer: 0, seller: 0 };
-
-    let buyerCommission = 0;
-    let sellerCommission = 0;
-
-    // Calculate buyer commission
-    if (commissionRates.buyer_commission_type === "per_head") {
-      buyerCommission = commissionRates.buyer_commission_amount * currentLot.total_count;
-    } else {
-      buyerCommission = (price * commissionRates.buyer_commission_amount) / 100;
-    }
-
-    // Calculate seller commission
-    if (commissionRates.seller_commission_type === "per_head") {
-      sellerCommission = commissionRates.seller_commission_amount * currentLot.total_count;
-    } else {
-      sellerCommission = (price * commissionRates.seller_commission_amount) / 100;
-    }
-
-    return {
-      buyer: Number(buyerCommission.toFixed(2)),
-      seller: Number(sellerCommission.toFixed(2)),
-    };
-  };
-
-  const handleSold = async () => {
+  const handleRecordSale = async () => {
     if (!currentLot || !buyerId || !soldPrice) {
       toast.error("Missing information", {
         description: "Please select a buyer and enter a price",
@@ -240,36 +135,25 @@ export default function Clerk() {
     setIsProcessing(true);
     try {
       const price = parseFloat(soldPrice);
-      const commissions = calculateCommissions(price);
 
-      // Update lot
-      const { error: lotError } = await supabase
+      const { error } = await supabase
         .from("auction_lots")
         .update({
           sale_status: "sold",
           buyer_id: buyerId,
           sold_price: price,
-          buyer_commission_amount: commissions.buyer,
-          seller_commission_amount: commissions.seller,
-          buyer_payment_status: "unpaid",
-          seller_payment_status: "unpaid",
         })
         .eq("id", currentLot.id);
 
-      if (lotError) throw lotError;
+      if (error) throw error;
 
-      toast.success("Lot marked as sold", {
+      toast.success("Sale recorded", {
         description: `Lot ${currentLot.lot_number} sold for €${price.toFixed(2)}`,
       });
 
-      // Reset for next lot
-      setCurrentLot(null);
-      setLotNumber("");
-      setBuyerId("");
-      setSoldPrice("");
-      setScannedCount(0);
+      resetForm();
     } catch (error: any) {
-      toast.error("Error processing sale", {
+      toast.error("Error recording sale", {
         description: error.message,
       });
     } finally {
@@ -288,8 +172,6 @@ export default function Clerk() {
           sale_status: "passed_in",
           buyer_id: null,
           sold_price: null,
-          buyer_commission_amount: null,
-          seller_commission_amount: null,
         })
         .eq("id", currentLot.id);
 
@@ -299,12 +181,7 @@ export default function Clerk() {
         description: `Lot ${currentLot.lot_number} did not sell`,
       });
 
-      // Reset for next lot
-      setCurrentLot(null);
-      setLotNumber("");
-      setBuyerId("");
-      setSoldPrice("");
-      setScannedCount(0);
+      resetForm();
     } catch (error: any) {
       toast.error("Error processing lot", {
         description: error.message,
@@ -314,136 +191,130 @@ export default function Clerk() {
     }
   };
 
-  const commissions = soldPrice && commissionRates ? calculateCommissions(parseFloat(soldPrice)) : null;
+  const resetForm = () => {
+    setCurrentLot(null);
+    setLotNumber("");
+    setBuyerId("");
+    setSoldPrice("");
+    setNotes("");
+  };
+
+  if (!currentLot) {
+    return (
+      <div className="min-h-screen bg-background flex items-start justify-center pt-20">
+        <div className="w-full max-w-2xl px-4">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold mb-2">Clerk View</h1>
+            <p className="text-muted-foreground text-lg">
+              Lot management and sales tracking for auction day
+            </p>
+          </div>
+
+          <Card className="p-8">
+            <div className="flex items-center gap-3 mb-6">
+              <Edit className="h-6 w-6" />
+              <h2 className="text-2xl font-semibold">Enter Lot Number</h2>
+            </div>
+            
+            <form onSubmit={handleLoadLot}>
+              <div className="space-y-3">
+                <Label htmlFor="lotNumber" className="text-base">Lot Number</Label>
+                <div className="flex gap-3">
+                  <Input
+                    id="lotNumber"
+                    value={lotNumber}
+                    onChange={(e) => setLotNumber(e.target.value)}
+                    placeholder="Enter lot number"
+                    className="text-lg h-12"
+                    autoFocus
+                  />
+                  <Button 
+                    type="submit" 
+                    disabled={isLoadingLot}
+                    className="px-8 h-12"
+                  >
+                    {isLoadingLot ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      "Enter"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2">Clerk - Record Sales</h1>
-        {currentAuction && (
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Calendar className="h-4 w-4" />
-            <span>{currentAuction.auction_name} - {new Date(currentAuction.auction_date).toLocaleDateString()}</span>
-            <Badge variant={currentAuction.status === "active" ? "default" : "secondary"}>
-              {currentAuction.status}
-            </Badge>
+    <div className="min-h-screen bg-background p-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold">Lot {currentLot.lot_number}</h1>
+            <p className="text-muted-foreground">Record sale details for auction day</p>
           </div>
-        )}
-      </div>
+          <div className="flex gap-3">
+            <Button variant="outline">Ready for Sale</Button>
+            <Button variant="outline" onClick={resetForm}>New Lot</Button>
+          </div>
+        </div>
 
-      {/* Load Lot Form */}
-      {!currentLot && currentAuction && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Load Lot</CardTitle>
-            <CardDescription>Enter the lot number to begin recording the sale</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleLoadLot} className="flex gap-3">
-              <div className="flex-1">
-                <Input
-                  value={lotNumber}
-                  onChange={(e) => setLotNumber(e.target.value)}
-                  placeholder="Enter lot number (e.g., L001)"
-                  autoFocus
-                />
-              </div>
-              <Button type="submit" disabled={isLoadingLot}>
-                {isLoadingLot ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Loading...
-                  </>
-                ) : (
-                  <>
-                    <Search className="mr-2 h-4 w-4" />
-                    Load Lot
-                  </>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Lot Details & Sale Recording */}
-      {currentLot && (
         <div className="space-y-6">
-          {/* Lot Information */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Lot {currentLot.lot_number}</CardTitle>
-                <Badge variant={currentLot.sale_status === "pending" ? "secondary" : "default"}>
-                  {currentLot.sale_status}
-                </Badge>
+          {/* Auction Day Details */}
+          <Card className="p-6">
+            <h2 className="text-xl font-semibold mb-6">Auction Day Details</h2>
+            <div className="grid grid-cols-4 gap-6">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-primary mb-1">
+                  {currentLot.seller_name}
+                </div>
+                <div className="text-sm text-muted-foreground">Seller Name</div>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-muted-foreground">Seller</Label>
-                  <p className="font-medium">{currentLot.seller_name}</p>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-primary mb-1">
+                  {currentLot.stock_type}
                 </div>
-                <div>
-                  <Label className="text-muted-foreground">Stock Type</Label>
-                  <p className="font-medium">
-                    {currentLot.stock_type_code} - {commissionRates?.stock_type_name}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">Total Count</Label>
-                  <p className="font-medium">{currentLot.total_count} head</p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">Scanned Count</Label>
-                  <p className="font-medium">
-                    {scannedCount} / {currentLot.total_count}
-                    {scannedCount === currentLot.total_count && (
-                      <Badge className="ml-2" variant="default">Complete</Badge>
-                    )}
-                  </p>
-                </div>
-                {currentLot.average_weight && (
-                  <div>
-                    <Label className="text-muted-foreground">Avg Weight</Label>
-                    <p className="font-medium">{currentLot.average_weight} kg</p>
-                  </div>
-                )}
+                <div className="text-sm text-muted-foreground">Stock Type</div>
               </div>
-
-              {/* Commission Info */}
-              {commissionRates && (
-                <div className="p-4 bg-muted rounded-lg">
-                  <h4 className="font-medium mb-2">Commission Rates</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">Buyer: </span>
-                      {commissionRates.buyer_commission_type === "per_head"
-                        ? `€${commissionRates.buyer_commission_amount} per head`
-                        : `${commissionRates.buyer_commission_amount}%`}
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Seller: </span>
-                      {commissionRates.seller_commission_type === "per_head"
-                        ? `€${commissionRates.seller_commission_amount} per head`
-                        : `${commissionRates.seller_commission_amount}%`}
-                    </div>
-                  </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-primary mb-1">
+                  {currentLot.total_count}
                 </div>
-              )}
-            </CardContent>
+                <div className="text-sm text-muted-foreground">Number of Stock</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-primary mb-1">
+                  {currentLot.average_weight || "-"}
+                </div>
+                <div className="text-sm text-muted-foreground">Average Weight</div>
+              </div>
+            </div>
           </Card>
 
-          {/* Sale Details */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Record Sale</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Buyer Selection */}
-              <div className="space-y-2">
-                <Label>Buyer *</Label>
+          {/* Auction Notes */}
+          <Card className="p-6">
+            <h2 className="text-xl font-semibold mb-4">Auction Notes</h2>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Enter any notes about this sale..."
+              className="min-h-24 resize-none"
+            />
+          </Card>
+
+          {/* Record Sale */}
+          <Card className="p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <span className="text-2xl">$</span>
+              <h2 className="text-xl font-semibold">Record Sale</h2>
+            </div>
+
+            <div className="space-y-6">
+              <div>
+                <Label className="text-base mb-2 block">Buyer's Name</Label>
                 <CustomerSearch
                   customerType="buyer"
                   onSelect={setBuyerId}
@@ -451,103 +322,60 @@ export default function Clerk() {
                 />
               </div>
 
-              {/* Price Entry */}
-              <div className="space-y-2">
-                <Label htmlFor="price">Sold Price (€) *</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  step="0.01"
-                  value={soldPrice}
-                  onChange={(e) => setSoldPrice(e.target.value)}
-                  placeholder="0.00"
-                />
-              </div>
-
-              {/* Commission Calculation Display */}
-              {commissions && (
-                <div className="p-4 bg-muted rounded-lg space-y-2">
-                  <h4 className="font-medium">Commission Breakdown</h4>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">Buyer Commission:</span>
-                      <p className="font-medium">€{commissions.buyer.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Seller Commission:</span>
-                      <p className="font-medium">€{commissions.seller.toFixed(2)}</p>
-                    </div>
-                    <div className="col-span-2 pt-2 border-t">
-                      <span className="text-muted-foreground">Total Buyer Pays:</span>
-                      <p className="font-medium text-lg">
-                        €{(parseFloat(soldPrice) + commissions.buyer).toFixed(2)}
-                      </p>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground">Seller Receives:</span>
-                      <p className="font-medium text-lg">
-                        €{(parseFloat(soldPrice) - commissions.seller).toFixed(2)}
-                      </p>
+              <div>
+                <Label className="text-base mb-3 block">Sale Outcome</Label>
+                <div className="grid grid-cols-2 gap-6 items-center">
+                  <div>
+                    <Label className="text-sm mb-2 block">Total Sale Price</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        €
+                      </span>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={soldPrice}
+                        onChange={(e) => setSoldPrice(e.target.value)}
+                        placeholder="0.00"
+                        className="pl-8 h-12"
+                      />
                     </div>
                   </div>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex gap-3 pt-4">
-                <Button
-                  onClick={handleSold}
-                  disabled={isProcessing || !buyerId || !soldPrice}
-                  className="flex-1"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="mr-2 h-4 w-4" />
-                      Mark as Sold
-                    </>
-                  )}
-                </Button>
-                <Button
-                  onClick={handlePassedIn}
-                  disabled={isProcessing}
-                  variant="destructive"
-                  className="flex-1"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
+                  
+                  <div className="flex items-center gap-4">
+                    <span className="text-muted-foreground">Or</span>
+                    <Button
+                      variant="outline"
+                      onClick={handlePassedIn}
+                      disabled={isProcessing}
+                      className="flex-1 h-12"
+                    >
                       <X className="mr-2 h-4 w-4" />
                       Passed In
-                    </>
-                  )}
-                </Button>
+                    </Button>
+                  </div>
+                </div>
               </div>
 
               <Button
-                variant="outline"
-                onClick={() => {
-                  setCurrentLot(null);
-                  setLotNumber("");
-                  setBuyerId("");
-                  setSoldPrice("");
-                }}
-                className="w-full"
+                onClick={handleRecordSale}
+                disabled={isProcessing || !buyerId || !soldPrice}
+                className="w-full h-14 text-lg"
+                size="lg"
               >
-                Cancel / Load Different Lot
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  "Record Sale"
+                )}
               </Button>
-            </CardContent>
+            </div>
           </Card>
         </div>
-      )}
+      </div>
     </div>
   );
 }
