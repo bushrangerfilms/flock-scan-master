@@ -192,10 +192,11 @@ export default function Customers() {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Business Name</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Contact</TableHead>
+          <TableHead>Full Name</TableHead>
+          <TableHead>Phone / Email</TableHead>
           <TableHead>Herd Number</TableHead>
+          <TableHead>Sheep Designator</TableHead>
+          <TableHead>Approvals</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Actions</TableHead>
         </TableRow>
@@ -203,7 +204,7 @@ export default function Customers() {
       <TableBody>
         {customerList.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+            <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
               No customers found
             </TableCell>
           </TableRow>
@@ -211,21 +212,36 @@ export default function Customers() {
           customerList.map((customer) => (
             <TableRow key={customer.id}>
               <TableCell>
-                <div>
-                  <div className="font-medium">{customer.business_name}</div>
-                  {customer.contact_name && (
-                    <div className="text-sm text-muted-foreground">{customer.contact_name}</div>
-                  )}
-                </div>
+                <div className="font-medium">{customer.business_name}</div>
               </TableCell>
-              <TableCell>{getTypeBadge(customer.customer_type)}</TableCell>
               <TableCell>
                 <div className="text-sm">
                   {customer.phone && <div>{customer.phone}</div>}
                   {customer.email && <div className="text-muted-foreground">{customer.email}</div>}
                 </div>
               </TableCell>
-              <TableCell>{customer.herd_number || customer.pic_number || "-"}</TableCell>
+              <TableCell>{customer.herd_number || "-"}</TableCell>
+              <TableCell>{customer.flock_number || "-"}</TableCell>
+              <TableCell>
+                <div className="flex flex-wrap gap-1">
+                  {customer.aims_approved_cattle && (
+                    <Badge variant="outline" className="text-xs">AIMS Cattle</Badge>
+                  )}
+                  {customer.aims_approved_sheep && (
+                    <Badge variant="outline" className="text-xs">AIMS Sheep</Badge>
+                  )}
+                  {customer.ifa_eu_fund_contributor && (
+                    <Badge variant="outline" className="text-xs">IFA/EU</Badge>
+                  )}
+                  {customer.vat_registered && (
+                    <Badge variant="outline" className="text-xs">VAT</Badge>
+                  )}
+                  {!customer.aims_approved_cattle && !customer.aims_approved_sheep && 
+                   !customer.ifa_eu_fund_contributor && !customer.vat_registered && (
+                    <span className="text-muted-foreground text-sm">-</span>
+                  )}
+                </div>
+              </TableCell>
               <TableCell>{getStatusBadge(customer.account_status)}</TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
