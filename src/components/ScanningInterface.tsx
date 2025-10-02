@@ -2,9 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Camera, Check } from "lucide-react";
+import { Camera, Check, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 import { TagConfirmDialog } from "./TagConfirmDialog";
 import { CameraView } from "./CameraView";
 
@@ -29,6 +30,7 @@ export const ScanningInterface = ({
   onNewLot,
   onTagScanned,
 }: ScanningInterfaceProps) => {
+  const { canScan, isReadOnly } = useAuth();
   const [eidInput, setEidInput] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -68,6 +70,14 @@ export const ScanningInterface = ({
 
   const handleScanSubmit = async (eidNumber: string, method: 'scanner' | 'manual' | 'photo') => {
     if (!eidNumber.trim()) return;
+
+    // Check permission
+    if (!canScan) {
+      toast.error("Permission Denied", {
+        description: "You don't have permission to scan tags.",
+      });
+      return;
+    }
 
     setIsScanning(true);
     try {
@@ -226,27 +236,36 @@ export const ScanningInterface = ({
       {/* Scanner Input Card */}
       <Card className="p-6 mb-6 shadow-lg">
         <h2 className="mb-4 text-xl">EID Scanner</h2>
-        <form onSubmit={handleFormSubmit} className="flex gap-3">
-          <Input
-            ref={inputRef}
-            type="text"
-            placeholder="Scan EID or type number"
-            value={eidInput}
-            onChange={(e) => setEidInput(e.target.value)}
-            disabled={isScanning}
-            className="text-xl h-16 border-2 border-primary focus:ring-2 focus:ring-primary"
-          />
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            className="h-16 w-16 border-2 border-primary"
-            onClick={handleCameraClick}
-            disabled={isProcessingPhoto || isScanning}
-          >
-            <Camera className="w-6 h-6" />
-          </Button>
-        </form>
+        {isReadOnly ? (
+          <div className="flex items-center justify-center gap-3 p-8 bg-muted rounded-lg">
+            <Lock className="w-6 h-6 text-muted-foreground" />
+            <p className="text-lg text-muted-foreground">
+              Read-only access - Contact admin for scanning permissions
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleFormSubmit} className="flex gap-3">
+            <Input
+              ref={inputRef}
+              type="text"
+              placeholder="Scan EID or type number"
+              value={eidInput}
+              onChange={(e) => setEidInput(e.target.value)}
+              disabled={isScanning}
+              className="text-xl h-16 border-2 border-primary focus:ring-2 focus:ring-primary"
+            />
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              className="h-16 w-16 border-2 border-primary"
+              onClick={handleCameraClick}
+              disabled={isProcessingPhoto || isScanning}
+            >
+              <Camera className="w-6 h-6" />
+            </Button>
+          </form>
+        )}
       </Card>
 
       {/* Camera View */}
