@@ -84,15 +84,24 @@ export const PhotoOCRProcessor = ({ onClose, onDataExtracted }: PhotoOCRProcesso
       reader.onloadend = async () => {
         const base64Image = reader.result as string;
 
-        // Call edge function for OCR processing
-        const { data, error } = await supabase.functions.invoke("read-tag-from-photo", {
-          body: { image: base64Image, document_type: "dispatch" },
+        // Call edge function for dispatch document OCR
+        const { data, error } = await supabase.functions.invoke("extract-dispatch-data", {
+          body: { imageData: base64Image },
         });
 
         if (error) throw error;
 
-        if (data?.extracted_data) {
-          onDataExtracted(data.extracted_data);
+        if (data?.error) {
+          toast.error("OCR Failed", {
+            description: data.error
+          });
+          return;
+        }
+
+        if (data?.data) {
+          toast.success("Data extracted successfully!");
+          onDataExtracted(data.data);
+          onClose();
         } else {
           toast.error("Could not extract data from photo");
         }

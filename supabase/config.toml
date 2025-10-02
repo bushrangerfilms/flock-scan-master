@@ -1,1 +1,7 @@
 project_id = "hqqycxspgsetnymfscvl"
+
+[functions.read-tag-from-photo]
+verify_jwt = false
+
+[functions.extract-dispatch-data]
+verify_jwt = false
