@@ -13,6 +13,10 @@ import Admin from "./pages/Admin";
 import Intake from "./pages/Intake";
 import Customers from "./pages/Customers";
 import Clerk from "./pages/Clerk";
+import Dashboard from "./pages/Dashboard";
+import Reports from "./pages/Reports";
+import ReportHistory from "./pages/ReportHistory";
+import HerdTransfers from "./pages/HerdTransfers";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -33,9 +37,13 @@ const App = () => (
                 <AppLayout>
                   <Routes>
                     <Route path="/" element={<Index />} />
+                    <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/intake" element={<Intake />} />
                     <Route path="/customers" element={<Customers />} />
                     <Route path="/clerk" element={<Clerk />} />
+                    <Route path="/reports" element={<Reports />} />
+                    <Route path="/report-history" element={<ReportHistory />} />
+                    <Route path="/herd-transfers" element={<HerdTransfers />} />
                     <Route
                       path="/admin"
                       element={
