@@ -12,6 +12,7 @@ import AuthCallback from "./components/AuthCallback";
 import Admin from "./pages/Admin";
 import Intake from "./pages/Intake";
 import Customers from "./pages/Customers";
+import Clerk from "./pages/Clerk";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
                     <Route path="/" element={<Index />} />
                     <Route path="/intake" element={<Intake />} />
                     <Route path="/customers" element={<Customers />} />
+                    <Route path="/clerk" element={<Clerk />} />
                     <Route
                       path="/admin"
                       element={
