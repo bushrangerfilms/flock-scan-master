@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Camera, Upload, Loader2, X } from "lucide-react";
+import { Camera, Upload, Loader2, X, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -116,25 +116,38 @@ export const PhotoOCRProcessor = ({ onClose, onDataExtracted }: PhotoOCRProcesso
 
         <div className="space-y-4">
           {!photoPreview && !isCameraActive && (
-            <div className="flex gap-4">
+            <div className="space-y-4">
               <Button
                 type="button"
-                variant="outline"
                 onClick={startCamera}
-                className="flex-1"
+                className="w-full h-16 text-lg"
+                size="lg"
               >
-                <Camera className="mr-2 h-4 w-4" />
-                Use Camera
+                <Camera className="mr-2 h-5 w-5" />
+                Take Photo
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex-1"
-              >
-                <Upload className="mr-2 h-4 w-4" />
-                Upload Photo
-              </Button>
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1"
+                  size="sm"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Photo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  className="flex-1"
+                  size="sm"
+                >
+                  <FileText className="mr-2 h-4 w-4" />
+                  Manual Entry
+                </Button>
+              </div>
             </div>
           )}
 
