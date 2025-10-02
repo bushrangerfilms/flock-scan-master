@@ -44,14 +44,7 @@ const App = () => (
                     <Route path="/reports" element={<Reports />} />
                     <Route path="/report-history" element={<ReportHistory />} />
                     <Route path="/herd-transfers" element={<HerdTransfers />} />
-                    <Route
-                      path="/admin"
-                      element={
-                        <ProtectedRoute requireRole="admin">
-                          <Admin />
-                        </ProtectedRoute>
-                      }
-                    />
+                    <Route path="/admin" element={<Admin />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </AppLayout>
