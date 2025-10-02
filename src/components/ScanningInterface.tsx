@@ -37,6 +37,21 @@ export const ScanningInterface = ({
   const [showCamera, setShowCamera] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Listen for EID scanner input
+  useEffect(() => {
+    const handleEIDScan = (event: CustomEvent) => {
+      const tagNumber = event.detail?.tagNumber;
+      if (tagNumber) {
+        handleScanSubmit(tagNumber, 'scanner');
+      }
+    };
+
+    window.addEventListener('eid-scanned', handleEIDScan as EventListener);
+    return () => {
+      window.removeEventListener('eid-scanned', handleEIDScan as EventListener);
+    };
+  }, []);
+
   useEffect(() => {
     // Auto-focus input for scanner
     inputRef.current?.focus();

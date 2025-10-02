@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Bluetooth, Circle } from "lucide-react";
+import { toast } from "sonner";
+import { useEIDReader } from "@/hooks/useEIDReader";
 
 interface LotEntryProps {
   onLotSubmit: (lotNumber: string) => void;
@@ -9,6 +13,7 @@ interface LotEntryProps {
 
 export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
   const [lotNumber, setLotNumber] = useState("");
+  const { isConnected, deviceName, connectReader, disconnectReader } = useEIDReader();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,10 +22,45 @@ export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
     }
   };
 
+  const handleConnect = async () => {
+    try {
+      await connectReader();
+      toast.success("EID Reader Connected", {
+        description: "Ready to scan tags",
+      });
+    } catch (error) {
+      toast.error("Connection Failed", {
+        description: "Could not connect to EID reader. Please try again.",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen p-6 flex flex-col">
       <div className="mb-8">
-        <h1 className="mb-2">EID Tag Scanning</h1>
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="mb-0">EID Tag Scanning</h1>
+          
+          {/* EID Reader Status */}
+          <div className="flex items-center gap-3">
+            {isConnected ? (
+              <Badge variant="default" className="h-10 px-4 bg-primary text-primary-foreground">
+                <Circle className="w-3 h-3 mr-2 fill-current animate-pulse" />
+                {deviceName || "EID Reader Connected"}
+              </Badge>
+            ) : (
+              <Button
+                onClick={handleConnect}
+                variant="outline"
+                size="lg"
+                className="h-10 border-2"
+              >
+                <Bluetooth className="w-5 h-5 mr-2" />
+                Connect EID Reader
+              </Button>
+            )}
+          </div>
+        </div>
         <p className="text-muted-foreground text-lg">
           Enter lot number to begin EID scanning for auction day
         </p>
