@@ -17,6 +17,7 @@ import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
 import ReportHistory from "./pages/ReportHistory";
 import HerdTransfers from "./pages/HerdTransfers";
+import AuctionData from "./pages/AuctionData";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,7 @@ const App = () => (
                     <Route path="/report-history" element={<ReportHistory />} />
                     <Route path="/herd-transfers" element={<HerdTransfers />} />
                     <Route path="/admin" element={<Admin />} />
+                    <Route path="/auction-data" element={<AuctionData />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </AppLayout>

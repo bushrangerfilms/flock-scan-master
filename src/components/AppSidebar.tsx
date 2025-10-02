@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   RefreshCcw,
+  Database,
 } from "lucide-react";
 import {
   Sidebar,
@@ -26,6 +27,7 @@ const managementItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Customers", url: "/customers", icon: Users },
   { title: "Auctions", url: "/admin", icon: Calendar },
+  { title: "Auction Data", url: "/auction-data", icon: Database },
   { title: "Reports", url: "/reports", icon: TrendingUp },
 ];
 
