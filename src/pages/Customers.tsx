@@ -4,8 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Search, UserPlus, Edit } from "lucide-react";
+import { Search, UserPlus, Edit, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { CustomerDialog } from "@/components/customers/CustomerDialog";
 
 interface Customer {
@@ -34,6 +37,8 @@ export default function Customers() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [customerToDelete, setCustomerToDelete] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCustomers();
@@ -74,21 +79,49 @@ export default function Customers() {
     }
   };
 
-  const handleReject = async (customerId: string) => {
+  const handleStatusChange = async (customerId: string, status: string) => {
     try {
       const { error } = await supabase
         .from("customers")
-        .update({ account_status: "rejected" })
+        .update({ account_status: status })
         .eq("id", customerId);
 
       if (error) throw error;
 
-      toast.success("Customer rejected");
+      toast.success(`Customer ${status}`);
       fetchCustomers();
     } catch (error: any) {
-      toast.error("Failed to reject customer", {
+      toast.error(`Failed to update customer status`, {
         description: error.message,
       });
+    }
+  };
+
+  const handleDeleteClick = (customerId: string) => {
+    setCustomerToDelete(customerId);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!customerToDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from("customers")
+        .delete()
+        .eq("id", customerToDelete);
+
+      if (error) throw error;
+
+      toast.success("Customer deleted successfully");
+      fetchCustomers();
+    } catch (error: any) {
+      toast.error("Failed to delete customer", {
+        description: error.message,
+      });
+    } finally {
+      setDeleteDialogOpen(false);
+      setCustomerToDelete(null);
     }
   };
 
@@ -150,64 +183,183 @@ export default function Customers() {
     );
   }
 
+  const renderCustomerTable = (customerList: Customer[]) => (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Business Name</TableHead>
+          <TableHead>Type</TableHead>
+          <TableHead>Contact</TableHead>
+          <TableHead>Herd Number</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {customerList.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+              No customers found
+            </TableCell>
+          </TableRow>
+        ) : (
+          customerList.map((customer) => (
+            <TableRow key={customer.id}>
+              <TableCell>
+                <div>
+                  <div className="font-medium">{customer.business_name}</div>
+                  {customer.contact_name && (
+                    <div className="text-sm text-muted-foreground">{customer.contact_name}</div>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell>{getTypeBadge(customer.customer_type)}</TableCell>
+              <TableCell>
+                <div className="text-sm">
+                  {customer.phone && <div>{customer.phone}</div>}
+                  {customer.email && <div className="text-muted-foreground">{customer.email}</div>}
+                </div>
+              </TableCell>
+              <TableCell>{customer.herd_number || customer.pic_number || "-"}</TableCell>
+              <TableCell>{getStatusBadge(customer.account_status)}</TableCell>
+              <TableCell className="text-right">
+                <div className="flex justify-end gap-2">
+                  {customer.account_status === "pending" && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStatusChange(customer.id, "approved")}
+                      >
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStatusChange(customer.id, "rejected")}
+                      >
+                        <XCircle className="h-4 w-4 mr-1" />
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => handleEdit(customer)}>
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteClick(customer.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+    </Table>
+  );
+
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Customers</h1>
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold">Customer Management</h1>
+          <p className="text-muted-foreground mt-1">Manage buyers and sellers</p>
+        </div>
         <Button onClick={handleAddNew}>
           <UserPlus className="mr-2 h-4 w-4" />
           Add Customer
         </Button>
       </div>
 
-      <div className="mb-4 relative">
+      <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search customers..."
+          placeholder="Search by name, herd number, PIC, email..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10 max-w-sm"
+          className="pl-10 max-w-md"
         />
       </div>
 
-      <div className="border rounded-lg">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Herd Number</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Account Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredCustomers.map((customer) => (
-              <TableRow key={customer.id}>
-                <TableCell className="font-medium">{customer.business_name}</TableCell>
-                <TableCell>{getTypeBadge(customer.customer_type)}</TableCell>
-                <TableCell>{customer.herd_number || "-"}</TableCell>
-                <TableCell>{customer.phone || "-"}</TableCell>
-                <TableCell>{customer.email || "-"}</TableCell>
-                <TableCell>{getStatusBadge(customer.account_status)}</TableCell>
-                <TableCell className="text-right">
-                  <Button size="sm" variant="ghost" onClick={() => handleEdit(customer)}>
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <Tabs defaultValue="all" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="all">
+            All Customers ({filteredCustomers.length})
+          </TabsTrigger>
+          <TabsTrigger value="pending">
+            Pending Approval ({pendingCustomers.length})
+          </TabsTrigger>
+          <TabsTrigger value="approved">
+            Approved ({activeCustomers.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="all">
+          <Card>
+            <CardHeader>
+              <CardTitle>All Customers</CardTitle>
+              <CardDescription>Complete list of all registered customers</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {renderCustomerTable(filteredCustomers)}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="pending">
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Approval</CardTitle>
+              <CardDescription>
+                Customers waiting for account approval
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {renderCustomerTable(pendingCustomers)}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="approved">
+          <Card>
+            <CardHeader>
+              <CardTitle>Approved Customers</CardTitle>
+              <CardDescription>Active customer accounts</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {renderCustomerTable(activeCustomers)}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <CustomerDialog
         open={isDialogOpen}
         onClose={handleDialogClose}
         customer={selectedCustomer}
       />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Customer</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this customer? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
