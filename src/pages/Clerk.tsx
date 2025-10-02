@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Search, Check, X, Loader2 } from "lucide-react";
+import { Search, Check, X, Loader2, Calendar } from "lucide-react";
 import { CustomerSearch } from "@/components/intake/CustomerSearch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface LotData {
   id: string;
@@ -32,7 +33,16 @@ interface CommissionRate {
   seller_commission_amount: number;
 }
 
+interface Auction {
+  id: string;
+  auction_name: string;
+  auction_date: string;
+  status: string;
+}
+
 export default function Clerk() {
+  const [auctions, setAuctions] = useState<Auction[]>([]);
+  const [selectedAuctionId, setSelectedAuctionId] = useState<string>("");
   const [lotNumber, setLotNumber] = useState("");
   const [currentLot, setCurrentLot] = useState<LotData | null>(null);
   const [scannedCount, setScannedCount] = useState(0);
@@ -41,6 +51,33 @@ export default function Clerk() {
   const [soldPrice, setSoldPrice] = useState("");
   const [isLoadingLot, setIsLoadingLot] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  useEffect(() => {
+    fetchAuctions();
+  }, []);
+
+  const fetchAuctions = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("auctions")
+        .select("*")
+        .order("auction_date", { ascending: false });
+
+      if (error) throw error;
+      setAuctions(data || []);
+      
+      // Auto-select today's auction if available
+      const today = new Date().toISOString().split('T')[0];
+      const todayAuction = data?.find(a => a.auction_date === today);
+      if (todayAuction) {
+        setSelectedAuctionId(todayAuction.id);
+      }
+    } catch (error: any) {
+      toast.error("Error loading auctions", {
+        description: error.message,
+      });
+    }
+  };
 
   useEffect(() => {
     if (currentLot) {
@@ -105,7 +142,12 @@ export default function Clerk() {
 
   const handleLoadLot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lotNumber.trim()) return;
+    if (!lotNumber.trim() || !selectedAuctionId) {
+      toast.error("Missing information", {
+        description: "Please select an auction first",
+      });
+      return;
+    }
 
     setIsLoadingLot(true);
     try {
@@ -113,13 +155,14 @@ export default function Clerk() {
         .from("auction_lots")
         .select("*")
         .eq("lot_number", lotNumber.toUpperCase().trim())
+        .eq("auction_id", selectedAuctionId)
         .maybeSingle();
 
       if (error) throw error;
 
       if (!data) {
         toast.error("Lot not found", {
-          description: `No lot found with number ${lotNumber}`,
+          description: `No lot found with number ${lotNumber} for this auction`,
         });
         return;
       }
@@ -249,6 +292,8 @@ export default function Clerk() {
 
   const commissions = soldPrice && commissionRates ? calculateCommissions(parseFloat(soldPrice)) : null;
 
+  const selectedAuction = auctions.find(a => a.id === selectedAuctionId);
+
   return (
     <div className="container mx-auto px-4 py-6 max-w-4xl">
       <div className="mb-6">
@@ -256,12 +301,52 @@ export default function Clerk() {
         <p className="text-muted-foreground">Load a lot and record the sale details</p>
       </div>
 
-      {/* Load Lot Form */}
+      {/* Auction Selection */}
       {!currentLot && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Select Auction</CardTitle>
+            <CardDescription>Choose which auction you're clerking for</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <Label>Auction</Label>
+              <Select value={selectedAuctionId} onValueChange={setSelectedAuctionId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select an auction" />
+                </SelectTrigger>
+                <SelectContent>
+                  {auctions.map((auction) => (
+                    <SelectItem key={auction.id} value={auction.id}>
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4" />
+                        {auction.auction_name} - {new Date(auction.auction_date).toLocaleDateString()}
+                        <Badge variant={auction.status === "active" ? "default" : "secondary"} className="ml-2">
+                          {auction.status}
+                        </Badge>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Load Lot Form */}
+      {!currentLot && selectedAuctionId && (
         <Card>
           <CardHeader>
             <CardTitle>Load Lot</CardTitle>
-            <CardDescription>Enter the lot number to begin recording the sale</CardDescription>
+            <CardDescription>
+              Enter the lot number to begin recording the sale
+              {selectedAuction && (
+                <span className="block mt-1 text-primary">
+                  Working on: {selectedAuction.auction_name} ({new Date(selectedAuction.auction_date).toLocaleDateString()})
+                </span>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLoadLot} className="flex gap-3">
