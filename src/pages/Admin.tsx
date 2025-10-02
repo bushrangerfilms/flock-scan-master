@@ -154,20 +154,23 @@ export default function Admin() {
       const today = format(new Date(), "yyyy-MM-dd");
       const auctionName = format(new Date(), "EEEE dd/MM/yyyy");
       
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("auctions")
         .insert({
           auction_date: today,
           auction_name: auctionName,
-          status: "upcoming",
+          status: "in_progress",
           location: null,
-        });
+        })
+        .select()
+        .single();
 
       if (error) throw error;
-      toast.success("Auction created");
+      toast.success("Auction created for " + auctionName);
+      setCurrentAuction(data);
       fetchAuctions();
-      fetchCurrentAuction();
     } catch (error: any) {
+      console.error("Create auction error:", error);
       toast.error("Failed to create auction", {
         description: error.message,
       });
