@@ -156,6 +156,28 @@ export default function Clerk() {
 
       if (error) throw error;
 
+      // Trigger notification for buyer (if they have Stripe enabled)
+      try {
+        const { data: buyer } = await supabase
+          .from('customers')
+          .select('stripe_customer_id')
+          .eq('id', buyerId)
+          .single();
+
+        if (buyer?.stripe_customer_id) {
+          await supabase.functions.invoke('send-buyer-notification', {
+            body: {
+              lotId: currentLot.id,
+              buyerId: buyerId,
+              auctionId: currentAuction.id
+            }
+          });
+        }
+      } catch (notificationError) {
+        console.error('Error sending notification:', notificationError);
+        // Don't fail the sale if notification fails
+      }
+
       toast.success("Sale recorded!", {
         description: `Lot ${currentLot.lot_number} sold for €${price.toLocaleString()}`,
       });

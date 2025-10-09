@@ -69,6 +69,7 @@ export type Database = {
           buyer_id: string | null
           buyer_name: string | null
           buyer_payment_status: string | null
+          buyer_statement_id: string | null
           created_at: string | null
           dispatch_docket_photo_url: string | null
           dispatch_docket_serial: string | null
@@ -96,6 +97,7 @@ export type Database = {
           buyer_id?: string | null
           buyer_name?: string | null
           buyer_payment_status?: string | null
+          buyer_statement_id?: string | null
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
           dispatch_docket_serial?: string | null
@@ -123,6 +125,7 @@ export type Database = {
           buyer_id?: string | null
           buyer_name?: string | null
           buyer_payment_status?: string | null
+          buyer_statement_id?: string | null
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
           dispatch_docket_serial?: string | null
@@ -153,6 +156,13 @@ export type Database = {
             columns: ["buyer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auction_lots_buyer_statement_id_fkey"
+            columns: ["buyer_statement_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_statements"
             referencedColumns: ["id"]
           },
           {
@@ -200,6 +210,148 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: []
+      }
+      buyer_notifications: {
+        Row: {
+          auction_id: string
+          created_at: string | null
+          customer_id: string
+          delivery_method: string
+          id: string
+          lot_id: string
+          message: string
+          notification_type: string
+          read_at: string | null
+          responded_at: string | null
+          response: string | null
+          sent_at: string | null
+          status: string
+          title: string
+        }
+        Insert: {
+          auction_id: string
+          created_at?: string | null
+          customer_id: string
+          delivery_method: string
+          id?: string
+          lot_id: string
+          message: string
+          notification_type: string
+          read_at?: string | null
+          responded_at?: string | null
+          response?: string | null
+          sent_at?: string | null
+          status?: string
+          title: string
+        }
+        Update: {
+          auction_id?: string
+          created_at?: string | null
+          customer_id?: string
+          delivery_method?: string
+          id?: string
+          lot_id?: string
+          message?: string
+          notification_type?: string
+          read_at?: string | null
+          responded_at?: string | null
+          response?: string | null
+          sent_at?: string | null
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_notifications_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_notifications_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_notifications_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "auction_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      buyer_statements: {
+        Row: {
+          auction_id: string
+          created_at: string | null
+          customer_id: string
+          generated_at: string | null
+          id: string
+          lot_ids: string[]
+          paid_at: string | null
+          payment_status: string
+          statement_number: string
+          stripe_checkout_session_id: string | null
+          stripe_payment_intent_id: string | null
+          total_amount: number
+          total_buyer_commission: number
+          total_lots_price: number
+          updated_at: string | null
+        }
+        Insert: {
+          auction_id: string
+          created_at?: string | null
+          customer_id: string
+          generated_at?: string | null
+          id?: string
+          lot_ids: string[]
+          paid_at?: string | null
+          payment_status?: string
+          statement_number: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          total_amount: number
+          total_buyer_commission: number
+          total_lots_price: number
+          updated_at?: string | null
+        }
+        Update: {
+          auction_id?: string
+          created_at?: string | null
+          customer_id?: string
+          generated_at?: string | null
+          id?: string
+          lot_ids?: string[]
+          paid_at?: string | null
+          payment_status?: string
+          statement_number?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          total_amount?: number
+          total_buyer_commission?: number
+          total_lots_price?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_statements_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_statements_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       commission_rates: {
         Row: {
@@ -257,10 +409,12 @@ export type Database = {
           id: string
           ifa_eu_fund_contributor: boolean | null
           notes: string | null
+          notification_method: string | null
           phone: string | null
           pic_number: string | null
           preferred_payment_method: string | null
           stripe_customer_id: string | null
+          stripe_enabled: boolean | null
           updated_at: string | null
           vat_registered: boolean | null
         }
@@ -283,10 +437,12 @@ export type Database = {
           id?: string
           ifa_eu_fund_contributor?: boolean | null
           notes?: string | null
+          notification_method?: string | null
           phone?: string | null
           pic_number?: string | null
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
+          stripe_enabled?: boolean | null
           updated_at?: string | null
           vat_registered?: boolean | null
         }
@@ -309,10 +465,12 @@ export type Database = {
           id?: string
           ifa_eu_fund_contributor?: boolean | null
           notes?: string | null
+          notification_method?: string | null
           phone?: string | null
           pic_number?: string | null
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
+          stripe_enabled?: boolean | null
           updated_at?: string | null
           vat_registered?: boolean | null
         }

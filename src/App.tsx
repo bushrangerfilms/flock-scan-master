@@ -18,6 +18,11 @@ import Reports from "./pages/Reports";
 import ReportHistory from "./pages/ReportHistory";
 import HerdTransfers from "./pages/HerdTransfers";
 import AuctionData from "./pages/AuctionData";
+import Notifications from "./pages/Notifications";
+import PayStatement from "./pages/PayStatement";
+import PaymentSuccess from "./pages/PaymentSuccess";
+import PaymentCancelled from "./pages/PaymentCancelled";
+import BuyerStatements from "./pages/BuyerStatements";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -48,6 +53,11 @@ const App = () => (
                       <Route path="/herd-transfers" element={<HerdTransfers />} />
                       <Route path="/admin" element={<Admin />} />
                       <Route path="/auction-data" element={<AuctionData />} />
+                      <Route path="/notifications" element={<Notifications />} />
+                      <Route path="/pay-statement" element={<PayStatement />} />
+                      <Route path="/payment-success" element={<PaymentSuccess />} />
+                      <Route path="/payment-cancelled" element={<PaymentCancelled />} />
+                      <Route path="/buyer-statements" element={<BuyerStatements />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AppLayout>
