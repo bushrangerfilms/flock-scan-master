@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,22 +41,6 @@ export const ScanningInterface = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const scanInProgressRef = useRef(false);
 
-  // Listen for EID scanner input
-  useEffect(() => {
-    const handleEIDScan = (event: CustomEvent) => {
-      const tagNumber = event.detail?.tagNumber;
-      if (tagNumber && !scanInProgressRef.current) {
-        console.log('EID scanner event received:', tagNumber);
-        handleScanSubmit(tagNumber, 'scanner');
-      }
-    };
-
-    window.addEventListener('eid-scanned', handleEIDScan as EventListener);
-    return () => {
-      window.removeEventListener('eid-scanned', handleEIDScan as EventListener);
-    };
-  }, [lotId]);
-
   useEffect(() => {
     // Auto-focus input for scanner
     inputRef.current?.focus();
@@ -71,8 +55,11 @@ export const ScanningInterface = ({
     }
   }, [scannedCount, totalCount, stockType]);
 
-  const handleScanSubmit = async (eidNumber: string, method: 'scanner' | 'manual' | 'photo') => {
-    if (!eidNumber.trim()) return;
+  const handleScanSubmit = useCallback(async (eidNumber: string, method: 'scanner' | 'manual' | 'photo') => {
+    if (!eidNumber.trim()) {
+      console.log('Empty EID number, ignoring');
+      return;
+    }
 
     // Prevent duplicate rapid scans
     if (scanInProgressRef.current) {
@@ -82,18 +69,20 @@ export const ScanningInterface = ({
 
     // Check permission
     if (!canScan) {
+      console.log('User does not have scan permission');
       toast.error("Permission Denied", {
         description: "You don't have permission to scan tags.",
       });
       return;
     }
 
+    console.log(`Starting scan submission for ${eidNumber} via ${method}`);
     scanInProgressRef.current = true;
     setIsScanning(true);
     setLastScannedTag(eidNumber.trim());
     
     try {
-      console.log('Attempting to insert tag:', eidNumber.trim());
+      console.log('Attempting to insert tag:', eidNumber.trim(), 'for lot:', lotId);
       
       const { error } = await supabase
         .from("scanned_tags")
@@ -130,7 +119,30 @@ export const ScanningInterface = ({
       scanInProgressRef.current = false;
       inputRef.current?.focus();
     }
-  };
+  }, [lotId, canScan, onTagScanned]);
+
+  // Listen for EID scanner input - must come after handleScanSubmit definition
+  useEffect(() => {
+    const handleEIDScan = (event: CustomEvent) => {
+      const tagNumber = event.detail?.tagNumber;
+      console.log('EID scanner event received in ScanningInterface:', tagNumber);
+      
+      if (tagNumber && !scanInProgressRef.current) {
+        console.log('Processing scanner input:', tagNumber);
+        handleScanSubmit(tagNumber, 'scanner');
+      } else if (scanInProgressRef.current) {
+        console.log('Scan in progress, ignoring duplicate scanner input');
+      }
+    };
+
+    console.log('Setting up EID scanner listener for lot:', lotId);
+    window.addEventListener('eid-scanned', handleEIDScan as EventListener);
+    
+    return () => {
+      console.log('Removing EID scanner listener');
+      window.removeEventListener('eid-scanned', handleEIDScan as EventListener);
+    };
+  }, [lotId, handleScanSubmit]);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
