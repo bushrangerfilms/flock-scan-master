@@ -37,13 +37,16 @@ export const ScanningInterface = ({
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [detectedTagNumber, setDetectedTagNumber] = useState("");
   const [showCamera, setShowCamera] = useState(false);
+  const [lastScannedTag, setLastScannedTag] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const scanInProgressRef = useRef(false);
 
   // Listen for EID scanner input
   useEffect(() => {
     const handleEIDScan = (event: CustomEvent) => {
       const tagNumber = event.detail?.tagNumber;
-      if (tagNumber) {
+      if (tagNumber && !scanInProgressRef.current) {
+        console.log('EID scanner event received:', tagNumber);
         handleScanSubmit(tagNumber, 'scanner');
       }
     };
@@ -52,7 +55,7 @@ export const ScanningInterface = ({
     return () => {
       window.removeEventListener('eid-scanned', handleEIDScan as EventListener);
     };
-  }, []);
+  }, [lotId]);
 
   useEffect(() => {
     // Auto-focus input for scanner
@@ -71,6 +74,12 @@ export const ScanningInterface = ({
   const handleScanSubmit = async (eidNumber: string, method: 'scanner' | 'manual' | 'photo') => {
     if (!eidNumber.trim()) return;
 
+    // Prevent duplicate rapid scans
+    if (scanInProgressRef.current) {
+      console.log('Scan already in progress, ignoring duplicate');
+      return;
+    }
+
     // Check permission
     if (!canScan) {
       toast.error("Permission Denied", {
@@ -79,8 +88,13 @@ export const ScanningInterface = ({
       return;
     }
 
+    scanInProgressRef.current = true;
     setIsScanning(true);
+    setLastScannedTag(eidNumber.trim());
+    
     try {
+      console.log('Attempting to insert tag:', eidNumber.trim());
+      
       const { error } = await supabase
         .from("scanned_tags")
         .insert({
@@ -90,6 +104,7 @@ export const ScanningInterface = ({
         });
 
       if (error) {
+        console.error('Insert error:', error);
         if (error.code === '23505') {
           toast.error("Duplicate Tag", {
             description: "This EID has already been scanned for this lot.",
@@ -98,8 +113,9 @@ export const ScanningInterface = ({
           throw error;
         }
       } else {
+        console.log('Tag successfully inserted');
         toast.success("Tag Scanned", {
-          description: `EID ${eidNumber} recorded successfully.`,
+          description: `EID ${eidNumber.trim()} recorded successfully.`,
         });
         onTagScanned();
         setEidInput("");
@@ -111,6 +127,7 @@ export const ScanningInterface = ({
       });
     } finally {
       setIsScanning(false);
+      scanInProgressRef.current = false;
       inputRef.current?.focus();
     }
   };
@@ -236,6 +253,12 @@ export const ScanningInterface = ({
       {/* Scanner Input Card */}
       <Card className="p-6 mb-6 shadow-lg">
         <h2 className="mb-4 text-xl">EID Scanner</h2>
+        {lastScannedTag && (
+          <div className="mb-4 p-4 bg-primary/10 border-2 border-primary rounded-lg">
+            <p className="text-sm text-muted-foreground mb-1">Last Scanned Tag:</p>
+            <p className="text-2xl font-mono font-bold text-primary">{lastScannedTag}</p>
+          </div>
+        )}
         {isReadOnly ? (
           <div className="flex items-center justify-center gap-3 p-8 bg-muted rounded-lg">
             <Lock className="w-6 h-6 text-muted-foreground" />
