@@ -11,31 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 export default function CustomerPortalPreview() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const [hasCustomerAccount, setHasCustomerAccount] = useState<boolean | null>(null);
-  const [showRegistration, setShowRegistration] = useState(false);
 
-  useEffect(() => {
-    const checkCustomerAccount = async () => {
-      if (!user?.email) {
-        setHasCustomerAccount(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("customers")
-        .select("id")
-        .eq("email", user.email)
-        .maybeSingle();
-
-      setHasCustomerAccount(!!data);
-      if (!data) {
-        setShowRegistration(false);
-      }
-    };
-
-    checkCustomerAccount();
-  }, [user]);
+  // Admin always sees the customer view (logged-in state)
 
   return (
     <div className="min-h-screen bg-background">
@@ -59,42 +36,8 @@ export default function CustomerPortalPreview() {
         </div>
       </div>
 
-      {/* Customer Portal Content */}
-      {hasCustomerAccount === null ? (
-        <div className="flex items-center justify-center h-64">
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      ) : hasCustomerAccount ? (
-        <CustomerPortal />
-      ) : showRegistration ? (
-        <div className="container mx-auto px-4 py-8">
-          <CustomerRegistration />
-        </div>
-      ) : (
-        <div className="container mx-auto px-4 py-8 max-w-2xl">
-          <Card>
-            <CardHeader>
-              <CardTitle>No Customer Account Found</CardTitle>
-              <CardDescription>
-                The current user ({user?.email}) doesn't have a customer account linked.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                As an admin viewing the customer portal, you can:
-              </p>
-              <div className="space-y-2">
-                <Button onClick={() => setShowRegistration(true)} className="w-full">
-                  Create New Customer Account
-                </Button>
-                <Button variant="outline" onClick={() => navigate("/customers")} className="w-full">
-                  Manage Existing Customers
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {/* Customer Portal Content - Admin views what customers see */}
+      <CustomerPortal />
     </div>
   );
 }
