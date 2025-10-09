@@ -15,13 +15,24 @@ const Index = () => {
 
   const fetchLotData = async (lotNumber: string) => {
     try {
+      console.log("Fetching lot with number:", lotNumber);
+      
+      // Check if we have a session
+      const { data: { session } } = await supabase.auth.getSession();
+      console.log("Current session:", session ? "Active" : "None", session?.user?.email);
+      
       const { data, error } = await supabase
         .from("auction_lots")
         .select("*")
         .eq("lot_number", lotNumber)
         .maybeSingle();
 
-      if (error) throw error;
+      console.log("Query result - data:", data, "error:", error);
+
+      if (error) {
+        console.error("Supabase error:", error);
+        throw error;
+      }
 
       if (!data) {
         toast.error("Lot Not Found", {
