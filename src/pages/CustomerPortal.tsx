@@ -22,8 +22,7 @@ interface CustomerSettings {
   notification_method: string;
   preferred_payment_method: string | null;
   bank_account_name: string | null;
-  bank_account_number: string | null;
-  bank_sort_code: string | null;
+  iban: string | null;
   stripe_enabled: boolean;
   ifa_eu_fund_contributor: boolean;
   vat_registered: boolean;
@@ -53,7 +52,7 @@ export default function CustomerPortal() {
     try {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, business_name, contact_name, email, phone, address, notification_method, preferred_payment_method, bank_account_name, bank_account_number, bank_sort_code, stripe_enabled, ifa_eu_fund_contributor, vat_registered")
+        .select("id, business_name, contact_name, email, phone, address, notification_method, preferred_payment_method, bank_account_name, iban, stripe_enabled, ifa_eu_fund_contributor, vat_registered")
         .eq("email", user.email)
         .maybeSingle();
 
@@ -142,8 +141,7 @@ export default function CustomerPortal() {
           notification_method: settings.notification_method,
           preferred_payment_method: settings.preferred_payment_method,
           bank_account_name: settings.bank_account_name,
-          bank_account_number: settings.bank_account_number,
-          bank_sort_code: settings.bank_sort_code,
+          iban: settings.iban,
           ifa_eu_fund_contributor: settings.ifa_eu_fund_contributor,
           vat_registered: settings.vat_registered,
         })
@@ -353,26 +351,17 @@ export default function CustomerPortal() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="bankAccountNumber">Account Number</Label>
-                    <Input
-                      id="bankAccountNumber"
-                      value={settings.bank_account_number || ""}
-                      onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                      placeholder="12345678"
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="bankSortCode">Sort Code</Label>
-                    <Input
-                      id="bankSortCode"
-                      value={settings.bank_sort_code || ""}
-                      onChange={(e) => setSettings({ ...settings, bank_sort_code: e.target.value })}
-                      placeholder="90-12-34"
-                    />
-                  </div>
+                <div>
+                  <Label htmlFor="iban">IBAN</Label>
+                  <Input
+                    id="iban"
+                    value={settings.iban || ""}
+                    onChange={(e) => setSettings({ ...settings, iban: e.target.value })}
+                    placeholder="IE12 BOFI 9000 1234 5678 90"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    International Bank Account Number
+                  </p>
                 </div>
               </div>
 

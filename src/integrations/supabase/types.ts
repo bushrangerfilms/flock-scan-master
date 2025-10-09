@@ -396,8 +396,6 @@ export type Database = {
           aims_approved_cattle: boolean | null
           aims_approved_sheep: boolean | null
           bank_account_name: string | null
-          bank_account_number: string | null
-          bank_sort_code: string | null
           business_name: string
           contact_name: string | null
           created_at: string | null
@@ -406,6 +404,7 @@ export type Database = {
           email: string | null
           flock_number: string | null
           herd_number: string | null
+          iban: string | null
           id: string
           ifa_eu_fund_contributor: boolean | null
           notes: string | null
@@ -424,8 +423,6 @@ export type Database = {
           aims_approved_cattle?: boolean | null
           aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
-          bank_account_number?: string | null
-          bank_sort_code?: string | null
           business_name: string
           contact_name?: string | null
           created_at?: string | null
@@ -434,6 +431,7 @@ export type Database = {
           email?: string | null
           flock_number?: string | null
           herd_number?: string | null
+          iban?: string | null
           id?: string
           ifa_eu_fund_contributor?: boolean | null
           notes?: string | null
@@ -452,8 +450,6 @@ export type Database = {
           aims_approved_cattle?: boolean | null
           aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
-          bank_account_number?: string | null
-          bank_sort_code?: string | null
           business_name?: string
           contact_name?: string | null
           created_at?: string | null
@@ -462,6 +458,7 @@ export type Database = {
           email?: string | null
           flock_number?: string | null
           herd_number?: string | null
+          iban?: string | null
           id?: string
           ifa_eu_fund_contributor?: boolean | null
           notes?: string | null

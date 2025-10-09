@@ -24,8 +24,7 @@ export default function CustomerPortalPreview() {
     preferred_payment_method: "bank_transfer",
     // Bank details for receiving payments
     bank_account_name: "Example Farm Ltd",
-    bank_account_number: "12345678",
-    bank_sort_code: "90-12-34",
+    iban: "IE12 BOFI 9000 1234 5678 90",
     // Stripe payment status
     stripe_enabled: false,
     // Registration flags
@@ -212,27 +211,18 @@ export default function CustomerPortalPreview() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="bankAccountNumber">Account Number</Label>
+                  <Label htmlFor="iban">IBAN</Label>
                   <Input
-                    id="bankAccountNumber"
-                    value={settings.bank_account_number}
-                    onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                    placeholder="12345678"
+                    id="iban"
+                    value={settings.iban}
+                    onChange={(e) => setSettings({ ...settings, iban: e.target.value })}
+                    placeholder="IE12 BOFI 9000 1234 5678 90"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    International Bank Account Number
+                  </p>
                 </div>
-
-                <div>
-                  <Label htmlFor="bankSortCode">Sort Code</Label>
-                  <Input
-                    id="bankSortCode"
-                    value={settings.bank_sort_code}
-                    onChange={(e) => setSettings({ ...settings, bank_sort_code: e.target.value })}
-                    placeholder="90-12-34"
-                  />
-                </div>
-              </div>
             </div>
 
             {/* Make Payments Section */}
