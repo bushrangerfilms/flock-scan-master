@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Mail, Check } from "lucide-react";
 
@@ -24,6 +25,8 @@ interface CustomerSettings {
   bank_account_number: string | null;
   bank_sort_code: string | null;
   stripe_enabled: boolean;
+  ifa_eu_fund_contributor: boolean;
+  vat_registered: boolean;
 }
 
 export default function CustomerPortal() {
@@ -50,7 +53,7 @@ export default function CustomerPortal() {
     try {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, business_name, contact_name, email, phone, address, notification_method, preferred_payment_method, bank_account_name, bank_account_number, bank_sort_code, stripe_enabled")
+        .select("id, business_name, contact_name, email, phone, address, notification_method, preferred_payment_method, bank_account_name, bank_account_number, bank_sort_code, stripe_enabled, ifa_eu_fund_contributor, vat_registered")
         .eq("email", user.email)
         .maybeSingle();
 
@@ -141,6 +144,8 @@ export default function CustomerPortal() {
           bank_account_name: settings.bank_account_name,
           bank_account_number: settings.bank_account_number,
           bank_sort_code: settings.bank_sort_code,
+          ifa_eu_fund_contributor: settings.ifa_eu_fund_contributor,
+          vat_registered: settings.vat_registered,
         })
         .eq("id", settings.id);
 
@@ -262,7 +267,39 @@ export default function CustomerPortal() {
               </div>
 
               <div className="space-y-4 pt-4 border-t">
-                <h3 className="font-semibold">Preferences</h3>
+                <h3 className="font-semibold">Registration & Preferences</h3>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="ifaEuFund"
+                    checked={settings.ifa_eu_fund_contributor}
+                    onCheckedChange={(checked) => 
+                      setSettings({ ...settings, ifa_eu_fund_contributor: checked as boolean })
+                    }
+                  />
+                  <Label 
+                    htmlFor="ifaEuFund"
+                    className="text-sm font-normal cursor-pointer"
+                  >
+                    IFA/EU Fund Contributor
+                  </Label>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="vatRegistered"
+                    checked={settings.vat_registered}
+                    onCheckedChange={(checked) => 
+                      setSettings({ ...settings, vat_registered: checked as boolean })
+                    }
+                  />
+                  <Label 
+                    htmlFor="vatRegistered"
+                    className="text-sm font-normal cursor-pointer"
+                  >
+                    VAT Registered
+                  </Label>
+                </div>
 
                 <div>
                   <Label htmlFor="notificationMethod">Notification Method</Label>

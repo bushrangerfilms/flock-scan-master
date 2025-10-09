@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function CustomerPortalPreview() {
   const navigate = useNavigate();
@@ -27,6 +28,9 @@ export default function CustomerPortalPreview() {
     bank_sort_code: "90-12-34",
     // Stripe payment status
     stripe_enabled: false,
+    // Registration flags
+    ifa_eu_fund_contributor: false,
+    vat_registered: false,
   });
 
   return (
@@ -122,7 +126,39 @@ export default function CustomerPortalPreview() {
             </div>
 
             <div className="space-y-4 pt-4 border-t">
-              <h3 className="font-semibold">Preferences</h3>
+              <h3 className="font-semibold">Registration & Preferences</h3>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="ifaEuFund"
+                  checked={settings.ifa_eu_fund_contributor}
+                  onCheckedChange={(checked) => 
+                    setSettings({ ...settings, ifa_eu_fund_contributor: checked as boolean })
+                  }
+                />
+                <Label 
+                  htmlFor="ifaEuFund"
+                  className="text-sm font-normal cursor-pointer"
+                >
+                  IFA/EU Fund Contributor
+                </Label>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="vatRegistered"
+                  checked={settings.vat_registered}
+                  onCheckedChange={(checked) => 
+                    setSettings({ ...settings, vat_registered: checked as boolean })
+                  }
+                />
+                <Label 
+                  htmlFor="vatRegistered"
+                  className="text-sm font-normal cursor-pointer"
+                >
+                  VAT Registered
+                </Label>
+              </div>
 
               <div>
                 <Label htmlFor="notificationMethod">Notification Method</Label>
