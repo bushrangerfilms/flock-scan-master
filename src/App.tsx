@@ -26,6 +26,8 @@ import BuyerStatements from "./pages/BuyerStatements";
 import CustomerRegistration from "./pages/CustomerRegistration";
 import CustomerPortal from "./pages/CustomerPortal";
 import CustomerSettings from "./pages/CustomerSettings";
+import CustomerPortalPreview from "./pages/admin/CustomerPortalPreview";
+import AddCustomer from "./pages/admin/AddCustomer";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -64,6 +66,8 @@ const App = () => (
                       <Route path="/buyer-statements" element={<BuyerStatements />} />
                       <Route path="/customer-portal" element={<CustomerPortal />} />
                       <Route path="/customer-settings" element={<CustomerSettings />} />
+                      <Route path="/admin/customer-portal-preview" element={<CustomerPortalPreview />} />
+                      <Route path="/admin/add-customer" element={<AddCustomer />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AppLayout>

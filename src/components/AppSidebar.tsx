@@ -29,6 +29,10 @@ import {
 const managementItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Customers", url: "/customers", icon: Users },
+  { title: "Customer Portal", items: [
+    { title: "View Portal", url: "/admin/customer-portal-preview", icon: Eye },
+    { title: "Add Account", url: "/admin/add-customer", icon: Users },
+  ]},
   { title: "Auctions", url: "/admin", icon: Calendar },
   { title: "Auction Data", url: "/auction-data", icon: Database },
   { title: "Reports", url: "/reports", icon: TrendingUp },
@@ -99,16 +103,39 @@ export function AppSidebar() {
           <SidebarGroupLabel>Management</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {managementItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={isActive(item.url)}>
-                    <NavLink to={item.url}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {managementItems.map((item) => {
+                if ('items' in item) {
+                  return (
+                    <div key={item.title}>
+                      <SidebarMenuItem>
+                        <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                          {item.title}
+                        </div>
+                      </SidebarMenuItem>
+                      {item.items.map((subItem) => (
+                        <SidebarMenuItem key={subItem.title}>
+                          <SidebarMenuButton asChild isActive={isActive(subItem.url)}>
+                            <NavLink to={subItem.url} className="pl-6">
+                              <subItem.icon className="h-4 w-4" />
+                              <span>{subItem.title}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </div>
+                  );
+                }
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                      <NavLink to={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
