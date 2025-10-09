@@ -35,21 +35,23 @@ const App = () => (
             <Route
               path="/*"
               element={
-                <AppLayout>
-                  <Routes>
-                    <Route path="/" element={<Index />} />
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/intake" element={<Intake />} />
-                    <Route path="/customers" element={<Customers />} />
-                    <Route path="/clerk" element={<Clerk />} />
-                    <Route path="/reports" element={<Reports />} />
-                    <Route path="/report-history" element={<ReportHistory />} />
-                    <Route path="/herd-transfers" element={<HerdTransfers />} />
-                    <Route path="/admin" element={<Admin />} />
-                    <Route path="/auction-data" element={<AuctionData />} />
-                    <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </AppLayout>
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Routes>
+                      <Route path="/" element={<Index />} />
+                      <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/intake" element={<Intake />} />
+                      <Route path="/customers" element={<Customers />} />
+                      <Route path="/clerk" element={<Clerk />} />
+                      <Route path="/reports" element={<Reports />} />
+                      <Route path="/report-history" element={<ReportHistory />} />
+                      <Route path="/herd-transfers" element={<HerdTransfers />} />
+                      <Route path="/admin" element={<Admin />} />
+                      <Route path="/auction-data" element={<AuctionData />} />
+                      <Route path="*" element={<NotFound />} />
+                    </Routes>
+                  </AppLayout>
+                </ProtectedRoute>
               }
             />
           </Routes>
