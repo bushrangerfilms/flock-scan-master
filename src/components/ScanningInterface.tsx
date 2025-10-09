@@ -305,6 +305,7 @@ export const ScanningInterface = ({
         description: `EID ${tagToDelete.eid_number} removed successfully.`,
       });
       
+      await fetchScannedTags(); // Refresh tag list
       onTagScanned(); // Refresh count
       setDeleteDialogOpen(false);
       setTagToDelete(null);
@@ -333,6 +334,7 @@ export const ScanningInterface = ({
         description: `All ${scannedTags.length} tags removed successfully.`,
       });
       
+      await fetchScannedTags(); // Refresh tag list
       onTagScanned(); // Refresh count
       setClearAllDialogOpen(false);
     } catch (error) {
