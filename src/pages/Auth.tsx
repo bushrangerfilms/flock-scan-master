@@ -58,18 +58,17 @@ export default function Auth() {
 
       if (error) throw error;
       
-      if (!data?.hashed_token) {
+      if (!data?.access_token || !data?.refresh_token) {
         throw new Error('Invalid response from server');
       }
 
-      // Verify the token with Supabase to create the session
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        email,
-        token: data.hashed_token,
-        type: data.verification_type,
+      // Set the session directly with the tokens
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
       });
 
-      if (verifyError) throw verifyError;
+      if (sessionError) throw sessionError;
       
       toast.success("Signed in successfully");
       navigate("/");

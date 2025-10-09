@@ -78,22 +78,27 @@ serve(async (req: Request) => {
       console.log(`Existing user found: ${email}`);
     }
 
-    // Create a session for the user using admin API
-    const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
-      type: 'magiclink',
-      email,
+    // Set a temporary password for the user so we can get a proper session
+    const tempPassword = `${otpData.code}-${Date.now()}-${Math.random()}`;
+    
+    await supabaseAdmin.auth.admin.updateUserById(userId, {
+      password: tempPassword,
     });
 
-    if (linkError || !linkData) {
-      console.error('Error generating link:', linkError);
+    // Now sign in with that password to get a session
+    const { data: signInData, error: signInError } = await supabaseAdmin.auth.signInWithPassword({
+      email,
+      password: tempPassword,
+    });
+
+    if (signInError || !signInData.session) {
+      console.error('Error signing in:', signInError);
       throw new Error('Failed to create session');
     }
 
-    // The hashed_token from the link can be used to create a session
-    const verificationToken = new URL(linkData.properties.action_link).searchParams.get('token');
-    const verificationTokenHash = new URL(linkData.properties.action_link).searchParams.get('token_hash');
+    const { access_token, refresh_token } = signInData.session;
 
-    if (!verificationTokenHash) {
+    if (!access_token || !refresh_token) {
       throw new Error('Failed to generate session token');
     }
 
@@ -102,8 +107,8 @@ serve(async (req: Request) => {
     return new Response(
       JSON.stringify({ 
         success: true,
-        hashed_token: verificationTokenHash,
-        verification_type: 'magiclink',
+        access_token,
+        refresh_token,
       }),
       {
         status: 200,
