@@ -2,10 +2,11 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Camera, Check, Lock, Trash2, ChevronDown } from "lucide-react";
+import { Camera, Check, Lock, Trash2, ChevronDown, Bluetooth, BluetoothOff, Battery, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { useEIDReader } from "@/hooks/useEIDReader";
 import { TagConfirmDialog } from "./TagConfirmDialog";
 import { CameraView } from "./CameraView";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -56,6 +57,14 @@ export const ScanningInterface = ({
   onTagScanned,
 }: ScanningInterfaceProps) => {
   const { canScan, isReadOnly, hasRole } = useAuth();
+  const { 
+    isConnected, 
+    deviceName, 
+    batteryLevel, 
+    connectReader, 
+    disconnectReader, 
+    isScanning: isScannerActive 
+  } = useEIDReader();
   const [eidInput, setEidInput] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -355,6 +364,37 @@ export const ScanningInterface = ({
     return <Badge variant={config.variant}>{config.label}</Badge>;
   };
 
+  const handleConnectScanner = async () => {
+    try {
+      await connectReader();
+      toast.success("Scanner Connected", {
+        description: `Connected to ${deviceName || 'EID Reader'}`,
+      });
+    } catch (error: any) {
+      console.error('Error connecting scanner:', error);
+      if (error.message?.includes('not supported')) {
+        toast.error("Bluetooth Not Supported", {
+          description: "Your browser doesn't support Web Bluetooth. Try Chrome or Edge.",
+        });
+      } else if (error.name === 'NotFoundError') {
+        toast.error("No Scanner Found", {
+          description: "No Bluetooth scanner found. Make sure it's powered on and in pairing mode.",
+        });
+      } else {
+        toast.error("Connection Failed", {
+          description: "Could not connect to scanner. Please try again.",
+        });
+      }
+    }
+  };
+
+  const handleDisconnectScanner = () => {
+    disconnectReader();
+    toast.info("Scanner Disconnected", {
+      description: "EID scanner has been disconnected.",
+    });
+  };
+
   const isComplete = scannedCount >= totalCount;
   const progress = totalCount > 0 ? (scannedCount / totalCount) * 100 : 0;
 
@@ -366,6 +406,77 @@ export const ScanningInterface = ({
           Scanning lot {lotNumber} - {sellerName}
         </p>
       </div>
+
+      {/* Scanner Connection Card */}
+      {canScan && (
+        <Card className="p-6 mb-6 shadow-lg">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              {isConnected ? (
+                <Bluetooth className="w-6 h-6 text-primary" />
+              ) : (
+                <BluetoothOff className="w-6 h-6 text-muted-foreground" />
+              )}
+              <div>
+                <h2 className="text-xl font-semibold">Bluetooth Scanner</h2>
+                <p className="text-sm text-muted-foreground">
+                  {isConnected 
+                    ? `Connected to ${deviceName}` 
+                    : 'Connect your AWR250 EID scanner'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {isConnected && batteryLevel !== null && (
+                <div className="flex items-center gap-2 px-3 py-1 bg-secondary rounded-full">
+                  <Battery className="w-4 h-4" />
+                  <span className="text-sm font-medium">{batteryLevel}%</span>
+                </div>
+              )}
+              {isConnected && isScannerActive && (
+                <div className="flex items-center gap-2 px-3 py-1 bg-primary/20 rounded-full animate-pulse">
+                  <Zap className="w-4 h-4 text-primary" />
+                  <span className="text-sm font-medium text-primary">Scanning</span>
+                </div>
+              )}
+              <Badge variant={isConnected ? "default" : "secondary"}>
+                {isConnected ? "Connected" : "Disconnected"}
+              </Badge>
+            </div>
+          </div>
+          
+          <div className="flex gap-3">
+            {isConnected ? (
+              <Button 
+                onClick={handleDisconnectScanner}
+                variant="outline"
+                size="lg"
+                className="flex-1"
+              >
+                <BluetoothOff className="w-4 h-4 mr-2" />
+                Disconnect Scanner
+              </Button>
+            ) : (
+              <Button 
+                onClick={handleConnectScanner}
+                size="lg"
+                className="flex-1"
+              >
+                <Bluetooth className="w-4 h-4 mr-2" />
+                Connect EID Scanner
+              </Button>
+            )}
+          </div>
+          
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+            <p className="text-sm text-muted-foreground">
+              <strong>Instructions:</strong> Press the Connect button and select your AWR250 scanner from the list. 
+              Once connected, scan tags normally and they'll be automatically recorded. 
+              You can also manually enter tag numbers below.
+            </p>
+          </div>
+        </Card>
+      )}
 
       {/* Progress Card */}
       <Card className="p-8 mb-6 shadow-lg bg-gradient-to-br from-card to-secondary/20">
