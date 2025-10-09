@@ -316,10 +316,12 @@ export default function Clerk() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <div className="border-b bg-card">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
+        <div className="container mx-auto px-4 sm:px-6 py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold">Clerk View - {currentAuction.auction_name}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold">
+                Clerk - {currentAuction.auction_name}
+              </h1>
               <p className="text-sm text-muted-foreground">
                 Lot {currentLotIndex + 1} of {allLots.length}
               </p>
@@ -347,14 +349,13 @@ export default function Clerk() {
       </div>
 
       {/* Main Content */}
-      <div className="container mx-auto p-6 space-y-6">
-        {/* Current Lot Info */}
+      <div className="container mx-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <CardTitle className="text-3xl">Lot {currentLot.lot_number}</CardTitle>
-                <CardDescription className="text-lg mt-1">
+                <CardTitle className="text-2xl sm:text-3xl">Lot {currentLot.lot_number}</CardTitle>
+                <CardDescription className="text-base sm:text-lg mt-1">
                   {currentLot.seller_name}
                 </CardDescription>
               </div>
@@ -362,28 +363,28 @@ export default function Clerk() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-6">
-              <div className="text-center p-4 border rounded-lg">
-                <div className="text-sm text-muted-foreground mb-1">Stock Type</div>
-                <div className="text-2xl font-bold">{currentLot.stock_type}</div>
+            <div className="grid grid-cols-3 gap-3 sm:gap-6">
+              <div className="text-center p-3 sm:p-4 border rounded-lg">
+                <div className="text-xs sm:text-sm text-muted-foreground mb-1">Stock Type</div>
+                <div className="text-lg sm:text-2xl font-bold">{currentLot.stock_type}</div>
                 {currentLot.stock_type_code && (
                   <div className="text-xs text-muted-foreground mt-1">{currentLot.stock_type_code}</div>
                 )}
               </div>
-              <div className="text-center p-4 border rounded-lg">
-                <div className="text-sm text-muted-foreground mb-1">Count</div>
-                <div className="text-2xl font-bold">{currentLot.total_count}</div>
+              <div className="text-center p-3 sm:p-4 border rounded-lg">
+                <div className="text-xs sm:text-sm text-muted-foreground mb-1">Count</div>
+                <div className="text-lg sm:text-2xl font-bold">{currentLot.total_count}</div>
               </div>
-              <div className="text-center p-4 border rounded-lg">
-                <div className="text-sm text-muted-foreground mb-1">Avg Weight</div>
-                <div className="text-2xl font-bold">{currentLot.average_weight || "N/A"}</div>
+              <div className="text-center p-3 sm:p-4 border rounded-lg">
+                <div className="text-xs sm:text-sm text-muted-foreground mb-1">Avg Weight</div>
+                <div className="text-lg sm:text-2xl font-bold">{currentLot.average_weight || "N/A"}</div>
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Sale Recording */}
-        <div className="grid grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -416,15 +417,16 @@ export default function Clerk() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 pt-2">
                 <Button
                   onClick={handleRecordSale}
                   disabled={isProcessing || !buyerId || !soldPrice}
                   className="w-full"
                   size="lg"
                 >
-                  <Check className="mr-2 h-4 w-4" />
-                  Sold
+                  <Check className="mr-1 sm:mr-2 h-4 w-4" />
+                  <span className="hidden sm:inline">Sold</span>
+                  <span className="sm:hidden">✓</span>
                 </Button>
                 <Button
                   variant="destructive"
@@ -432,8 +434,9 @@ export default function Clerk() {
                   disabled={isProcessing}
                   size="lg"
                 >
-                  <X className="mr-2 h-4 w-4" />
-                  Withdrawn
+                  <X className="mr-1 sm:mr-2 h-4 w-4" />
+                  <span className="hidden sm:inline">Withdrawn</span>
+                  <span className="sm:hidden">✗</span>
                 </Button>
               </div>
             </CardContent>

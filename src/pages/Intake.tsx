@@ -14,20 +14,21 @@ const Intake = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 space-y-6">
-      <div className="flex justify-between items-start">
+    <div className="container mx-auto px-4 py-6 space-y-6 max-w-7xl">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Livestock Intake</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold">Livestock Intake</h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
             {mode === "photo" 
               ? "Photo capture from dispatch documents" 
               : "Manual livestock intake for auction day"}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full sm:w-auto">
           <Button
             variant={mode === "manual" ? "default" : "outline"}
             onClick={() => setMode("manual")}
+            className="flex-1 sm:flex-none"
           >
             <FileText className="mr-2 h-4 w-4" />
             Manual
@@ -35,6 +36,7 @@ const Intake = () => {
           <Button
             variant={mode === "photo" ? "default" : "outline"}
             onClick={() => setMode("photo")}
+            className="flex-1 sm:flex-none"
           >
             <Camera className="mr-2 h-4 w-4" />
             Photo

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { NotificationType } from "@capacitor/haptics";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useEIDReader } from "@/hooks/useEIDReader";
+import { useHaptics } from "@/hooks/useHaptics";
 import { TagConfirmDialog } from "./TagConfirmDialog";
 import { CameraView } from "./CameraView";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -65,6 +67,7 @@ export const ScanningInterface = ({
     disconnectReader, 
     isScanning: isScannerActive 
   } = useEIDReader();
+  const { notification } = useHaptics();
   const [eidInput, setEidInput] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -182,6 +185,10 @@ export const ScanningInterface = ({
         }
       } else {
         console.log('Tag successfully inserted');
+        
+        // Trigger haptic feedback on successful scan
+        notification(NotificationType.Success);
+        
         toast.success("Tag Scanned", {
           description: `EID ${eidNumber.trim()} recorded successfully.`,
         });
