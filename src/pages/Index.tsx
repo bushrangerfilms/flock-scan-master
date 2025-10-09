@@ -74,8 +74,11 @@ const Index = () => {
   };
 
   const handleLotSubmit = async (lotNumber: string) => {
+    console.log("handleLotSubmit received:", lotNumber);
     const normalizedLotNumber = normalizeLotNumber(lotNumber);
+    console.log("Normalized lot number:", normalizedLotNumber);
     const lot = await fetchLotData(normalizedLotNumber);
+    console.log("Fetched lot data:", lot);
     if (lot) {
       const count = await fetchScannedCount(lot.id);
       setScannedCount(count);
