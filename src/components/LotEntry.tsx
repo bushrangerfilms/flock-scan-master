@@ -3,9 +3,17 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Bluetooth, Circle } from "lucide-react";
+import { Bluetooth, Circle, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEIDReader } from "@/hooks/useEIDReader";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface LotEntryProps {
   onLotSubmit: (lotNumber: string) => void;
@@ -13,6 +21,7 @@ interface LotEntryProps {
 
 export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
   const [lotNumber, setLotNumber] = useState("");
+  const [showTroubleshooting, setShowTroubleshooting] = useState(false);
   const { 
     isConnected, 
     deviceName, 
@@ -75,15 +84,91 @@ export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
                 </Button>
               </div>
             ) : (
-              <Button
-                onClick={handleConnect}
-                variant="outline"
-                size="lg"
-                className="h-10 border-2"
-              >
-                <Bluetooth className="w-5 h-5 mr-2" />
-                Connect EID Reader
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={handleConnect}
+                  variant="outline"
+                  size="lg"
+                  className="h-10 border-2"
+                >
+                  <Bluetooth className="w-5 h-5 mr-2" />
+                  Connect EID Reader
+                </Button>
+                <Dialog open={showTroubleshooting} onOpenChange={setShowTroubleshooting}>
+                  <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-10 w-10">
+                      <HelpCircle className="w-5 h-5" />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>EID Reader Troubleshooting</DialogTitle>
+                      <DialogDescription>
+                        Follow these steps if you're having trouble connecting your Allflex AWR250 scanner
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-6 mt-4">
+                      <div>
+                        <h3 className="font-semibold mb-2">Scanner Configuration (Critical)</h3>
+                        <div className="space-y-3 text-sm">
+                          <div className="border-l-4 border-primary pl-3">
+                            <p className="font-medium">1. Set Bluetooth Profile to BLE</p>
+                            <p className="text-muted-foreground">Menu → Setup → Interface Setup → Bluetooth → Set BT Profile → BLE</p>
+                          </div>
+                          <div className="border-l-4 border-primary pl-3">
+                            <p className="font-medium">2. Set Bluetooth Mode to SLAVE</p>
+                            <p className="text-muted-foreground">Menu → Setup → Interface Setup → Bluetooth → Set Bluetooth Mode → SLAVE</p>
+                          </div>
+                          <div className="border-l-4 border-primary pl-3">
+                            <p className="font-medium">3. Enable Bluetooth</p>
+                            <p className="text-muted-foreground">Menu → Setup → Interface Setup → Bluetooth → Bluetooth On/Off → ON</p>
+                          </div>
+                          <div className="border-l-4 border-primary pl-3">
+                            <p className="font-medium">4. Enable Online Mode</p>
+                            <p className="text-muted-foreground">Menu → Setup → Reader Settings → Set Online Mode → ON</p>
+                          </div>
+                          <div className="border-l-4 border-primary pl-3">
+                            <p className="font-medium">5. Set Output Format</p>
+                            <p className="text-muted-foreground">Menu → Setup → Reader Settings → Set Online Mode → Set Output Format → Short ASCII 15</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h3 className="font-semibold mb-2">Browser Requirements</h3>
+                        <ul className="space-y-1 text-sm list-disc list-inside">
+                          <li>Use Chrome, Edge, or Samsung Internet browser</li>
+                          <li>Must be on HTTPS (secure connection)</li>
+                          <li>Grant Bluetooth permissions when prompted</li>
+                          <li>Safari and Firefox do not support Web Bluetooth</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 className="font-semibold mb-2">Connection Steps</h3>
+                        <ol className="space-y-1 text-sm list-decimal list-inside">
+                          <li>Turn on your AWR250 scanner</li>
+                          <li>Click "Connect EID Reader" button</li>
+                          <li>Select "AWR" or "Allflex" device from the list</li>
+                          <li>Click "Pair" to connect</li>
+                          <li>Wait for connection confirmation</li>
+                        </ol>
+                      </div>
+
+                      <div>
+                        <h3 className="font-semibold mb-2">Still Having Issues?</h3>
+                        <ul className="space-y-1 text-sm list-disc list-inside text-muted-foreground">
+                          <li>Ensure scanner battery is charged</li>
+                          <li>Try turning Bluetooth off and on in device settings</li>
+                          <li>Restart the scanner</li>
+                          <li>Clear browser cache and reload the page</li>
+                          <li>Make sure no other app is connected to the scanner</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
             )}
           </div>
         </div>
