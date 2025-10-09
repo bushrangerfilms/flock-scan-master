@@ -11,8 +11,9 @@ import { useEffect } from "react";
 
 export default function Auth() {
   const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [emailSent, setEmailSent] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -22,7 +23,7 @@ export default function Auth() {
     }
   }, [user, navigate]);
 
-  const handleMagicLink = async (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
@@ -30,18 +31,42 @@ export default function Auth() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/`,
+          shouldCreateUser: true,
         },
       });
 
       if (error) throw error;
       
-      setEmailSent(true);
-      toast.success("Check your email", {
-        description: "We've sent you a magic link to sign in.",
+      setOtpSent(true);
+      toast.success("Code sent", {
+        description: "Check your email for the 6-digit code.",
       });
     } catch (error: any) {
-      toast.error("Sign in failed", {
+      toast.error("Failed to send code", {
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: otp,
+        type: 'email',
+      });
+
+      if (error) throw error;
+      
+      toast.success("Signed in successfully");
+      navigate("/");
+    } catch (error: any) {
+      toast.error("Verification failed", {
         description: error.message,
       });
     } finally {
@@ -55,14 +80,14 @@ export default function Auth() {
         <CardHeader>
           <CardTitle>Sign In</CardTitle>
           <CardDescription>
-            {emailSent 
-              ? "Check your email for the magic link" 
-              : "Enter your email to receive a magic link"}
+            {otpSent 
+              ? "Enter the 6-digit code sent to your email" 
+              : "Enter your email to receive a code"}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {!emailSent ? (
-            <form onSubmit={handleMagicLink} className="space-y-4">
+          {!otpSent ? (
+            <form onSubmit={handleSendOtp} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -75,22 +100,39 @@ export default function Auth() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Sending..." : "Send Magic Link"}
+                {isLoading ? "Sending..." : "Send Code"}
               </Button>
             </form>
           ) : (
-            <div className="space-y-4 text-center">
-              <p className="text-muted-foreground">
-                We've sent a magic link to <strong>{email}</strong>
-              </p>
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="otp">6-Digit Code</Label>
+                <Input
+                  id="otp"
+                  type="text"
+                  placeholder="000000"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  maxLength={6}
+                  className="text-center text-2xl tracking-widest"
+                  required
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={isLoading || otp.length !== 6}>
+                {isLoading ? "Verifying..." : "Verify Code"}
+              </Button>
               <Button
+                type="button"
                 variant="outline"
                 className="w-full"
-                onClick={() => setEmailSent(false)}
+                onClick={() => {
+                  setOtpSent(false);
+                  setOtp("");
+                }}
               >
                 Use Different Email
               </Button>
-            </div>
+            </form>
           )}
         </CardContent>
       </Card>
