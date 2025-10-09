@@ -28,11 +28,8 @@ export default function Auth() {
     setIsLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          shouldCreateUser: true,
-        },
+      const { error } = await supabase.functions.invoke('send-otp', {
+        body: { email },
       });
 
       if (error) throw error;
@@ -55,13 +52,24 @@ export default function Auth() {
     setIsLoading(true);
 
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        email,
-        token: otp,
-        type: 'email',
+      const { data, error } = await supabase.functions.invoke('verify-otp', {
+        body: { email, code: otp },
       });
 
       if (error) throw error;
+      
+      if (!data?.hashed_token) {
+        throw new Error('Invalid response from server');
+      }
+
+      // Verify the token with Supabase to create the session
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email,
+        token: data.hashed_token,
+        type: data.verification_type,
+      });
+
+      if (verifyError) throw verifyError;
       
       toast.success("Signed in successfully");
       navigate("/");
