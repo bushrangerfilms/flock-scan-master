@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -336,9 +337,9 @@ export default function CustomerPortal() {
                           </TableCell>
                           <TableCell>{getPaymentStatusBadge(stmt.payment_status)}</TableCell>
                           <TableCell>
-                            {stmt.payment_status === "pending" && (
+                            {stmt.payment_status === "pending" && customer.stripe_enabled && (
                               <Button size="sm" asChild>
-                                <a href={`/pay-statement/${stmt.id}`}>Pay Now</a>
+                                <Link to={`/pay-statement/${stmt.id}`}>Pay Now</Link>
                               </Button>
                             )}
                           </TableCell>
