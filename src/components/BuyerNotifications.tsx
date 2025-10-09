@@ -18,7 +18,11 @@ interface Notification {
   auction_id: string;
 }
 
-export const BuyerNotifications = () => {
+interface BuyerNotificationsProps {
+  customerId: string;
+}
+
+export const BuyerNotifications = ({ customerId }: BuyerNotificationsProps) => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -61,6 +65,7 @@ export const BuyerNotifications = () => {
       const { data, error } = await supabase
         .from('buyer_notifications')
         .select('*')
+        .eq('customer_id', customerId)
         .order('created_at', { ascending: false })
         .limit(10);
 

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Search, UserPlus, Edit, Trash2, CheckCircle, XCircle } from "lucide-react";
+import { Search, UserPlus, Edit, Trash2, CheckCircle, XCircle, CreditCard } from "lucide-react";
 import { CustomerDialog } from "@/components/customers/CustomerDialog";
 
 interface Customer {
@@ -32,6 +32,7 @@ interface Customer {
   aims_approved_sheep: boolean;
   ifa_eu_fund_contributor: boolean;
   vat_registered: boolean;
+  stripe_customer_id: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -79,6 +80,43 @@ export default function Customers() {
       fetchCustomers();
     } catch (error: any) {
       toast.error("Failed to approve customer", {
+        description: error.message,
+      });
+    }
+  };
+
+  const handleEnableStripe = async (customer: Customer) => {
+    if (!customer.email) {
+      toast.error("Cannot enable Stripe", {
+        description: "Customer must have an email address",
+      });
+      return;
+    }
+
+    if (customer.stripe_customer_id) {
+      toast.info("Stripe already enabled for this customer");
+      return;
+    }
+
+    try {
+      // Call edge function to create Stripe customer
+      const { data, error } = await supabase.functions.invoke('create-stripe-customer', {
+        body: {
+          customerId: customer.id,
+          email: customer.email,
+          name: customer.business_name,
+        }
+      });
+
+      if (error) throw error;
+
+      toast.success("Stripe enabled", {
+        description: `Customer can now pay online via Stripe`,
+      });
+
+      fetchCustomers();
+    } catch (error: any) {
+      toast.error("Failed to enable Stripe", {
         description: error.message,
       });
     }
@@ -264,6 +302,17 @@ export default function Customers() {
                         Reject
                       </Button>
                     </>
+                  )}
+                  {customer.account_status === "approved" && customer.customer_type !== "seller" && !customer.stripe_customer_id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleEnableStripe(customer)}
+                      title="Enable online payments"
+                    >
+                      <CreditCard className="h-4 w-4 mr-1" />
+                      Enable Stripe
+                    </Button>
                   )}
                   <Button size="sm" variant="ghost" onClick={() => handleEdit(customer)}>
                     <Edit className="h-4 w-4" />

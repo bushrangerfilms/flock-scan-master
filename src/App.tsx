@@ -23,6 +23,9 @@ import PayStatement from "./pages/PayStatement";
 import PaymentSuccess from "./pages/PaymentSuccess";
 import PaymentCancelled from "./pages/PaymentCancelled";
 import BuyerStatements from "./pages/BuyerStatements";
+import CustomerRegistration from "./pages/CustomerRegistration";
+import CustomerPortal from "./pages/CustomerPortal";
+import CustomerSettings from "./pages/CustomerSettings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +39,7 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/auth" element={<Auth />} />
+            <Route path="/register" element={<CustomerRegistration />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route
               path="/*"
@@ -58,6 +62,8 @@ const App = () => (
                       <Route path="/payment-success" element={<PaymentSuccess />} />
                       <Route path="/payment-cancelled" element={<PaymentCancelled />} />
                       <Route path="/buyer-statements" element={<BuyerStatements />} />
+                      <Route path="/customer-portal" element={<CustomerPortal />} />
+                      <Route path="/customer-settings" element={<CustomerSettings />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AppLayout>

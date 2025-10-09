@@ -10,7 +10,10 @@ import {
   FileText,
   RefreshCcw,
   Database,
+  UserCircle,
+  Settings as SettingsIcon,
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Sidebar,
   SidebarContent,
@@ -44,11 +47,18 @@ const deptOfAgricultureItems = [
   { title: "Herd Transfers", url: "/herd-transfers", icon: RefreshCcw },
 ];
 
+const customerItems = [
+  { title: "My Portal", url: "/customer-portal", icon: UserCircle },
+  { title: "Settings", url: "/customer-settings", icon: SettingsIcon },
+];
+
 export function AppSidebar() {
+  const { userRole } = useAuth();
   const location = useLocation();
   const currentPath = location.pathname;
 
   const isActive = (path: string) => currentPath === path;
+  const isCustomerView = !userRole; // No staff role = customer
 
   return (
     <Sidebar collapsible="icon">
@@ -65,6 +75,26 @@ export function AppSidebar() {
       </SidebarHeader>
       
       <SidebarContent>
+        {isCustomerView ? (
+          <SidebarGroup>
+            <SidebarGroupLabel>Customer Portal</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {customerItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                      <NavLink to={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : (
+          <>
         <SidebarGroup>
           <SidebarGroupLabel>Management</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -141,6 +171,8 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        </>
+        )}
       </SidebarContent>
     </Sidebar>
   );
