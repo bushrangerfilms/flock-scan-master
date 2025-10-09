@@ -33,13 +33,10 @@ export const LotEntry = ({ onLotSubmit }: LotEntryProps) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Form submitted with lot number:", lotNumber);
     if (lotNumber.trim()) {
-      console.log("Calling onLotSubmit with:", lotNumber.trim());
       onLotSubmit(lotNumber.trim());
-      setLotNumber(""); // Clear input after submission
+      setLotNumber("");
     } else {
-      console.log("Lot number is empty after trim");
       toast.error("Please enter a lot number");
     }
   };
