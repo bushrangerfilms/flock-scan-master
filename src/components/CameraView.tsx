@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Camera, X } from "lucide-react";
 import { toast } from "sonner";
+import { useCamera } from "@/hooks/useCamera";
 
 interface CameraViewProps {
   onCapture: (imageData: string) => void;
@@ -13,13 +14,17 @@ export const CameraView = ({ onCapture, onClose }: CameraViewProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const { takePicture, isNative } = useCamera();
 
   useEffect(() => {
-    startCamera();
+    // Only start web camera if not native
+    if (!isNative) {
+      startCamera();
+    }
     return () => {
       stopCamera();
     };
-  }, []);
+  }, [isNative]);
 
   const startCamera = async () => {
     try {
@@ -54,7 +59,18 @@ export const CameraView = ({ onCapture, onClose }: CameraViewProps) => {
     }
   };
 
-  const capturePhoto = () => {
+  const capturePhoto = async () => {
+    // Use native camera if on mobile
+    if (isNative) {
+      const imageData = await takePicture();
+      if (imageData) {
+        onCapture(imageData);
+        onClose();
+      }
+      return;
+    }
+
+    // Web camera capture
     if (!videoRef.current || !canvasRef.current) return;
 
     const video = videoRef.current;
@@ -63,14 +79,11 @@ export const CameraView = ({ onCapture, onClose }: CameraViewProps) => {
 
     if (!context) return;
 
-    // Set canvas dimensions to match video
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    // Draw video frame to canvas
     context.drawImage(video, 0, 0);
 
-    // Convert to base64
     const imageData = canvas.toDataURL('image/jpeg', 0.9);
 
     stopCamera();

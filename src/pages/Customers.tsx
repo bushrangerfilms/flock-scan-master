@@ -25,8 +25,7 @@ interface Customer {
   account_status: string;
   preferred_payment_method: string | null;
   bank_account_name: string | null;
-  bank_account_number: string | null;
-  bank_sort_code: string | null;
+  iban: string | null;
   dept_of_agr_verified: boolean;
   aims_approved_cattle: boolean;
   aims_approved_sheep: boolean;

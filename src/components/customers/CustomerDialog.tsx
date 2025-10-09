@@ -36,8 +36,7 @@ interface Customer {
   account_status: string;
   preferred_payment_method: string | null;
   bank_account_name: string | null;
-  bank_account_number: string | null;
-  bank_sort_code: string | null;
+  iban: string | null;
   aims_approved_cattle: boolean;
   aims_approved_sheep: boolean;
   ifa_eu_fund_contributor: boolean;
@@ -65,8 +64,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
     customer_type: "both",
     preferred_payment_method: "in_person",
     bank_account_name: "",
-    bank_account_number: "",
-    bank_sort_code: "",
+    iban: "",
     aims_approved_cattle: false,
     aims_approved_sheep: false,
     ifa_eu_fund_contributor: false,
@@ -88,8 +86,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         customer_type: customer.customer_type || "both",
         preferred_payment_method: customer.preferred_payment_method || "in_person",
         bank_account_name: customer.bank_account_name || "",
-        bank_account_number: customer.bank_account_number || "",
-        bank_sort_code: customer.bank_sort_code || "",
+        iban: customer.iban || "",
         aims_approved_cattle: customer.aims_approved_cattle || false,
         aims_approved_sheep: customer.aims_approved_sheep || false,
         ifa_eu_fund_contributor: customer.ifa_eu_fund_contributor || false,
@@ -109,8 +106,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         customer_type: "both",
         preferred_payment_method: "in_person",
         bank_account_name: "",
-        bank_account_number: "",
-        bank_sort_code: "",
+        iban: "",
         aims_approved_cattle: false,
         aims_approved_sheep: false,
         ifa_eu_fund_contributor: false,
