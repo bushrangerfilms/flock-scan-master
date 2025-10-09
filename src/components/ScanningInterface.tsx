@@ -2,12 +2,30 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Camera, Check, Lock } from "lucide-react";
+import { Camera, Check, Lock, Trash2, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { TagConfirmDialog } from "./TagConfirmDialog";
 import { CameraView } from "./CameraView";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { formatDistanceToNow } from "date-fns";
 
 interface ScanningInterfaceProps {
   lotId: string;
@@ -20,6 +38,13 @@ interface ScanningInterfaceProps {
   onTagScanned: () => void;
 }
 
+interface ScannedTag {
+  id: string;
+  eid_number: string;
+  scanned_at: string;
+  scan_method: 'scanner' | 'manual' | 'photo';
+}
+
 export const ScanningInterface = ({
   lotId,
   lotNumber,
@@ -30,7 +55,7 @@ export const ScanningInterface = ({
   onNewLot,
   onTagScanned,
 }: ScanningInterfaceProps) => {
-  const { canScan, isReadOnly } = useAuth();
+  const { canScan, isReadOnly, hasRole } = useAuth();
   const [eidInput, setEidInput] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
@@ -38,8 +63,53 @@ export const ScanningInterface = ({
   const [detectedTagNumber, setDetectedTagNumber] = useState("");
   const [showCamera, setShowCamera] = useState(false);
   const [lastScannedTag, setLastScannedTag] = useState("");
+  const [scannedTags, setScannedTags] = useState<ScannedTag[]>([]);
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
+  const [tagToDelete, setTagToDelete] = useState<ScannedTag | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scanInProgressRef = useRef(false);
+
+  // Fetch scanned tags for this lot
+  const fetchScannedTags = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("scanned_tags")
+      .select("id, eid_number, scanned_at, scan_method")
+      .eq("lot_id", lotId)
+      .order("scanned_at", { ascending: false });
+
+    if (error) {
+      console.error("Error fetching tags:", error);
+    } else {
+      setScannedTags((data as ScannedTag[]) || []);
+    }
+  }, [lotId]);
+
+  useEffect(() => {
+    fetchScannedTags();
+    
+    // Set up real-time subscription
+    const channel = supabase
+      .channel(`scanned_tags_${lotId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'scanned_tags',
+          filter: `lot_id=eq.${lotId}`
+        },
+        () => {
+          fetchScannedTags();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [lotId, fetchScannedTags]);
 
   useEffect(() => {
     // Auto-focus input for scanner
@@ -215,6 +285,74 @@ export const ScanningInterface = ({
     setDetectedTagNumber("");
   };
 
+  const handleDeleteClick = (tag: ScannedTag) => {
+    setTagToDelete(tag);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!tagToDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from("scanned_tags")
+        .delete()
+        .eq("id", tagToDelete.id);
+
+      if (error) throw error;
+
+      toast.success("Tag Deleted", {
+        description: `EID ${tagToDelete.eid_number} removed successfully.`,
+      });
+      
+      onTagScanned(); // Refresh count
+      setDeleteDialogOpen(false);
+      setTagToDelete(null);
+    } catch (error) {
+      console.error("Error deleting tag:", error);
+      toast.error("Delete Failed", {
+        description: "Could not delete the tag. Please try again.",
+      });
+    }
+  };
+
+  const handleClearAllClick = () => {
+    setClearAllDialogOpen(true);
+  };
+
+  const handleConfirmClearAll = async () => {
+    try {
+      const { error } = await supabase
+        .from("scanned_tags")
+        .delete()
+        .eq("lot_id", lotId);
+
+      if (error) throw error;
+
+      toast.success("All Tags Cleared", {
+        description: `All ${scannedTags.length} tags removed successfully.`,
+      });
+      
+      onTagScanned(); // Refresh count
+      setClearAllDialogOpen(false);
+    } catch (error) {
+      console.error("Error clearing tags:", error);
+      toast.error("Clear Failed", {
+        description: "Could not clear tags. Please try again.",
+      });
+    }
+  };
+
+  const getScanMethodBadge = (method: string) => {
+    const variants = {
+      scanner: { variant: "default" as const, label: "Scanner" },
+      manual: { variant: "secondary" as const, label: "Manual" },
+      photo: { variant: "outline" as const, label: "Photo" },
+    };
+    const config = variants[method as keyof typeof variants] || variants.manual;
+    return <Badge variant={config.variant}>{config.label}</Badge>;
+  };
+
   const isComplete = scannedCount >= totalCount;
   const progress = totalCount > 0 ? (scannedCount / totalCount) * 100 : 0;
 
@@ -302,6 +440,133 @@ export const ScanningInterface = ({
           </form>
         )}
       </Card>
+
+      {/* Manage Tags Section */}
+      {canScan && (
+        <Card className="p-6 mb-6 shadow-lg">
+          <Collapsible open={tagsOpen} onOpenChange={setTagsOpen}>
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                className="w-full flex justify-between items-center p-4 h-auto hover:bg-accent"
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xl">Manage Scanned Tags</h2>
+                  <Badge variant="secondary">{scannedTags.length}</Badge>
+                </div>
+                <ChevronDown
+                  className={`w-5 h-5 transition-transform ${
+                    tagsOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-4">
+              {scannedTags.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  No tags scanned yet
+                </div>
+              ) : (
+                <>
+                  <ScrollArea className="h-[300px] pr-4">
+                    <div className="space-y-2">
+                      {scannedTags.map((tag) => (
+                        <div
+                          key={tag.id}
+                          className="flex items-center justify-between p-4 bg-secondary/50 rounded-lg border"
+                        >
+                          <div className="flex-1">
+                            <p className="text-2xl font-mono font-bold">
+                              {tag.eid_number}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              {getScanMethodBadge(tag.scan_method)}
+                              <span className="text-sm text-muted-foreground">
+                                {formatDistanceToNow(new Date(tag.scanned_at), {
+                                  addSuffix: true,
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            onClick={() => handleDeleteClick(tag)}
+                            className="ml-4"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                  {hasRole('admin') && scannedTags.length > 0 && (
+                    <Button
+                      variant="destructive"
+                      className="w-full mt-4"
+                      onClick={handleClearAllClick}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Clear All Tags for This Lot
+                    </Button>
+                  )}
+                </>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        </Card>
+      )}
+
+      {/* Delete Single Tag Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Tag?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete tag{" "}
+              <span className="font-mono font-bold">{tagToDelete?.eid_number}</span>?
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clear All Tags Dialog */}
+      <AlertDialog open={clearAllDialogOpen} onOpenChange={setClearAllDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear All Tags?</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                Are you absolutely sure you want to delete all{" "}
+                <span className="font-bold">{scannedTags.length}</span> scanned
+                tags for lot <span className="font-bold">{lotNumber}</span>?
+              </p>
+              <p className="text-destructive font-semibold">
+                This action cannot be undone!
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmClearAll}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Clear All Tags
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Camera View */}
       {showCamera && (
