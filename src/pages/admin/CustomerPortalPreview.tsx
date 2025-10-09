@@ -21,6 +21,12 @@ export default function CustomerPortalPreview() {
     address: "123 Farm Road, County Cork",
     notification_method: "email",
     preferred_payment_method: "bank_transfer",
+    // Bank details for receiving payments
+    bank_account_name: "Example Farm Ltd",
+    bank_account_number: "12345678",
+    bank_sort_code: "90-12-34",
+    // Stripe payment status
+    stripe_enabled: false,
   });
 
   return (
@@ -151,6 +157,88 @@ export default function CustomerPortalPreview() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            {/* Receive Payments Section */}
+            <div className="space-y-4 pt-4 border-t">
+              <div>
+                <h3 className="font-semibold">Receive Payments</h3>
+                <p className="text-sm text-muted-foreground">Bank details for receiving payments from the mart</p>
+              </div>
+
+              <div>
+                <Label htmlFor="bankAccountName">Account Name</Label>
+                <Input
+                  id="bankAccountName"
+                  value={settings.bank_account_name}
+                  onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
+                  placeholder="Account holder name"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="bankAccountNumber">Account Number</Label>
+                  <Input
+                    id="bankAccountNumber"
+                    value={settings.bank_account_number}
+                    onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
+                    placeholder="12345678"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="bankSortCode">Sort Code</Label>
+                  <Input
+                    id="bankSortCode"
+                    value={settings.bank_sort_code}
+                    onChange={(e) => setSettings({ ...settings, bank_sort_code: e.target.value })}
+                    placeholder="90-12-34"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Make Payments Section */}
+            <div className="space-y-4 pt-4 border-t">
+              <div>
+                <h3 className="font-semibold">Make Payments</h3>
+                <p className="text-sm text-muted-foreground">Secure card payments powered by Stripe</p>
+              </div>
+
+              {settings.stripe_enabled ? (
+                <div className="rounded-lg border bg-muted/50 p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-12 rounded bg-background border flex items-center justify-center">
+                        <span className="text-xs font-bold">VISA</span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">•••• •••• •••• 4242</p>
+                        <p className="text-xs text-muted-foreground">Expires 12/25</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      Update Card
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Card details are securely stored by Stripe
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed p-6 text-center">
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Online payments not enabled for your account
+                  </p>
+                  <Button variant="outline" size="sm" disabled>
+                    Add Payment Method
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Contact the mart to enable online payments
+                  </p>
+                </div>
+              )}
             </div>
 
             <Button disabled className="w-full">
