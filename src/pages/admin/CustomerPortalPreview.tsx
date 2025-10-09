@@ -3,10 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import CustomerPortal from "@/pages/CustomerPortal";
 import CustomerRegistration from "@/pages/CustomerRegistration";
-import Auth from "@/pages/Auth";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,7 +13,7 @@ export default function CustomerPortalPreview() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [hasCustomerAccount, setHasCustomerAccount] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState("login");
+  const [showRegistration, setShowRegistration] = useState(false);
 
   useEffect(() => {
     const checkCustomerAccount = async () => {
@@ -30,6 +29,9 @@ export default function CustomerPortalPreview() {
         .maybeSingle();
 
       setHasCustomerAccount(!!data);
+      if (!data) {
+        setShowRegistration(false);
+      }
     };
 
     checkCustomerAccount();
@@ -64,20 +66,33 @@ export default function CustomerPortalPreview() {
         </div>
       ) : hasCustomerAccount ? (
         <CustomerPortal />
+      ) : showRegistration ? (
+        <div className="container mx-auto px-4 py-8">
+          <CustomerRegistration />
+        </div>
       ) : (
         <div className="container mx-auto px-4 py-8 max-w-2xl">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="register">Create Account</TabsTrigger>
-            </TabsList>
-            <TabsContent value="login">
-              <Auth />
-            </TabsContent>
-            <TabsContent value="register">
-              <CustomerRegistration />
-            </TabsContent>
-          </Tabs>
+          <Card>
+            <CardHeader>
+              <CardTitle>No Customer Account Found</CardTitle>
+              <CardDescription>
+                The current user ({user?.email}) doesn't have a customer account linked.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                As an admin viewing the customer portal, you can:
+              </p>
+              <div className="space-y-2">
+                <Button onClick={() => setShowRegistration(true)} className="w-full">
+                  Create New Customer Account
+                </Button>
+                <Button variant="outline" onClick={() => navigate("/customers")} className="w-full">
+                  Manage Existing Customers
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>
