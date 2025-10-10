@@ -360,8 +360,8 @@ export default function Customers() {
           <TabsTrigger value="all">
             All Customers ({filteredCustomers.length})
           </TabsTrigger>
-          <TabsTrigger value="pending">
-            Pending Approval ({pendingCustomers.length})
+          <TabsTrigger value="requests">
+            New Customer Requests ({pendingCustomers.length})
           </TabsTrigger>
           <TabsTrigger value="approved">
             Approved ({activeCustomers.length})
@@ -380,12 +380,12 @@ export default function Customers() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="pending">
+        <TabsContent value="requests">
           <Card>
             <CardHeader>
-              <CardTitle>Pending Approval</CardTitle>
+              <CardTitle>New Customer Requests</CardTitle>
               <CardDescription>
-                Customers waiting for account approval
+                Review and approve customer registration requests
               </CardDescription>
             </CardHeader>
             <CardContent>
