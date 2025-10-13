@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Check, X, Clock, DollarSign } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, X, DollarSign } from "lucide-react";
 import { CustomerSearch } from "@/components/intake/CustomerSearch";
 
 interface AuctionLot {
@@ -228,25 +228,6 @@ export default function Clerk() {
     }
   };
 
-  const handlePaymentStatusChange = async (type: 'buyer' | 'seller', status: string) => {
-    if (!currentLot) return;
-
-    try {
-      const field = type === 'buyer' ? 'buyer_payment_status' : 'seller_payment_status';
-      const { error } = await supabase
-        .from("auction_lots")
-        .update({ [field]: status })
-        .eq("id", currentLot.id);
-
-      if (error) throw error;
-
-      toast.success("Payment status updated");
-    } catch (error: any) {
-      toast.error("Error updating payment status", {
-        description: error.message,
-      });
-    }
-  };
 
   const goToPreviousLot = () => {
     if (currentLotIndex > 0) {
@@ -384,118 +365,62 @@ export default function Clerk() {
         </Card>
 
         {/* Sale Recording */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Record Sale
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="mb-2 block">Buyer</Label>
-                <CustomerSearch
-                  customerType="buyer"
-                  onSelect={setBuyerId}
-                  selectedCustomerId={buyerId}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" />
+              Record Sale
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label className="mb-2 block">Buyer</Label>
+              <CustomerSearch
+                customerType="buyer"
+                onSelect={setBuyerId}
+                selectedCustomerId={buyerId}
+              />
+            </div>
+
+            <div>
+              <Label className="mb-2 block">Sale Price</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={soldPrice}
+                  onChange={(e) => setSoldPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="pl-8"
                 />
               </div>
+            </div>
 
-              <div>
-                <Label className="mb-2 block">Sale Price</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={soldPrice}
-                    onChange={(e) => setSoldPrice(e.target.value)}
-                    placeholder="0.00"
-                    className="pl-8"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <Button
-                  onClick={handleRecordSale}
-                  disabled={isProcessing || !buyerId || !soldPrice}
-                  className="w-full"
-                  size="lg"
-                >
-                  <Check className="mr-1 sm:mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Sold</span>
-                  <span className="sm:hidden">✓</span>
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={handleWithdrawn}
-                  disabled={isProcessing}
-                  size="lg"
-                >
-                  <X className="mr-1 sm:mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Withdrawn</span>
-                  <span className="sm:hidden">✗</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Payment Status */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                Payment Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="mb-2 block">Buyer Payment</Label>
-                <Select
-                  value={currentLot.buyer_payment_status || "unpaid"}
-                  onValueChange={(value) => handlePaymentStatusChange('buyer', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unpaid">Unpaid</SelectItem>
-                    <SelectItem value="partial">Partial</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="mb-2 block">Seller Payment</Label>
-                <Select
-                  value={currentLot.seller_payment_status || "unpaid"}
-                  onValueChange={(value) => handlePaymentStatusChange('seller', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unpaid">Unpaid</SelectItem>
-                    <SelectItem value="partial">Partial</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {currentLot.sold_price && (
-                <div className="pt-4 border-t">
-                  <div className="text-sm text-muted-foreground mb-1">Current Sale Price</div>
-                  <div className="text-2xl font-bold text-primary">
-                    €{currentLot.sold_price.toLocaleString()}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <Button
+                onClick={handleRecordSale}
+                disabled={isProcessing || !buyerId || !soldPrice}
+                className="w-full"
+                size="lg"
+              >
+                <Check className="mr-1 sm:mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Sold</span>
+                <span className="sm:hidden">✓</span>
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleWithdrawn}
+                disabled={isProcessing}
+                size="lg"
+              >
+                <X className="mr-1 sm:mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Withdrawn</span>
+                <span className="sm:hidden">✗</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
