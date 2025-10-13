@@ -34,7 +34,6 @@ const staffFormSchema = z.object({
   email: z.string().email("Invalid email address"),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
   role: z.enum(["admin", "clerk", "scanner_operator", "intake_operator"]),
-  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 type StaffFormValues = z.infer<typeof staffFormSchema>;
@@ -54,7 +53,6 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
       email: "",
       fullName: "",
       role: "clerk",
-      password: "",
     },
   });
 
@@ -64,7 +62,6 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
       const { data, error } = await supabase.functions.invoke("create-staff-member", {
         body: {
           email: values.email,
-          password: values.password,
           fullName: values.fullName,
           role: values.role,
         },
@@ -72,7 +69,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
 
       if (error) throw error;
 
-      toast.success("Staff member created successfully");
+      toast.success("Staff member created and login code sent to their email");
       form.reset();
       onOpenChange(false);
       onSuccess();
@@ -90,7 +87,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
         <DialogHeader>
           <DialogTitle>Add Staff Member</DialogTitle>
           <DialogDescription>
-            Create a new staff account with role-based access.
+            Create a new staff account. A login code will be emailed to them.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -116,19 +113,6 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
                     <Input placeholder="John Doe" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="••••••" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

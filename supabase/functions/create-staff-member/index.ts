@@ -44,16 +44,19 @@ serve(async (req) => {
       throw new Error("Admin access required");
     }
 
-    const { email, password, fullName, role } = await req.json();
+    const { email, fullName, role } = await req.json();
 
-    if (!email || !password || !role) {
-      throw new Error("Email, password, and role are required");
+    if (!email || !role) {
+      throw new Error("Email and role are required");
     }
 
-    // Create the user account
+    // Generate a random password (user will use OTP to login)
+    const randomPassword = crypto.randomUUID();
+
+    // Create the user account with random password
     const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
       email,
-      password,
+      password: randomPassword,
       email_confirm: true,
       user_metadata: {
         full_name: fullName,
@@ -81,6 +84,26 @@ serve(async (req) => {
     }
 
     console.log("Role assigned successfully");
+
+    // Send OTP to new staff member
+    try {
+      const otpResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      if (!otpResponse.ok) {
+        console.error("Failed to send OTP:", await otpResponse.text());
+      } else {
+        console.log("OTP sent successfully to new staff member");
+      }
+    } catch (otpError) {
+      console.error("Error sending OTP:", otpError);
+      // Don't fail the entire operation if OTP fails
+    }
 
     return new Response(
       JSON.stringify({
