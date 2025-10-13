@@ -17,7 +17,6 @@ import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
 import ReportHistory from "./pages/ReportHistory";
 import HerdTransfers from "./pages/HerdTransfers";
-import AuctionData from "./pages/AuctionData";
 import Notifications from "./pages/Notifications";
 import PayStatement from "./pages/PayStatement";
 import PaymentSuccess from "./pages/PaymentSuccess";
@@ -59,7 +58,6 @@ const App = () => (
                       <Route path="/report-history" element={<ReportHistory />} />
                       <Route path="/herd-transfers" element={<HerdTransfers />} />
                       <Route path="/admin" element={<Admin />} />
-                      <Route path="/auction-data" element={<AuctionData />} />
                       <Route path="/notifications" element={<Notifications />} />
                       <Route path="/pay-statement" element={<PayStatement />} />
                       <Route path="/payment-success" element={<PaymentSuccess />} />

@@ -9,7 +9,6 @@ import {
   Eye,
   FileText,
   RefreshCcw,
-  Database,
   UserCircle,
   Settings as SettingsIcon,
 } from "lucide-react";
@@ -31,7 +30,6 @@ const managementItems = [
   { title: "Customers", url: "/customers", icon: Users },
   { title: "Customer Portal", url: "/admin/customer-portal-preview", icon: UserCircle },
   { title: "Auctions", url: "/admin", icon: Calendar },
-  { title: "Auction Data", url: "/auction-data", icon: Database },
   { title: "Reports", url: "/reports", icon: TrendingUp },
 ];
 
