@@ -49,7 +49,8 @@ const App = () => (
                 <ProtectedRoute>
                   <AppLayout>
                     <Routes>
-                      <Route path="/" element={<Index />} />
+                      <Route path="/" element={<Dashboard />} />
+                      <Route path="/scan" element={<Index />} />
                       <Route path="/dashboard" element={<Dashboard />} />
                       <Route path="/intake" element={<Intake />} />
                       <Route path="/customers" element={<Customers />} />

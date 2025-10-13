@@ -19,7 +19,7 @@ export default function Auth() {
 
   useEffect(() => {
     if (user) {
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     }
   }, [user, navigate]);
 
@@ -71,7 +71,7 @@ export default function Auth() {
       if (sessionError) throw sessionError;
       
       toast.success("Signed in successfully");
-      navigate("/");
+      navigate("/dashboard");
     } catch (error: any) {
       toast.error("Verification failed", {
         description: error.message,
