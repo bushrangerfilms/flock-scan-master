@@ -28,7 +28,7 @@ import { toast } from "sonner";
 const staffFormSchema = z.object({
   email: z.string().email("Invalid email address"),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
-  roles: z.array(z.enum(["admin", "clerk", "scanner_operator", "intake_operator"]))
+  roles: z.array(z.string())
     .min(1, "Select at least one role"),
 });
 
@@ -72,7 +72,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
 
       if (error) throw error;
 
-      toast.success("Staff member created and login code sent to their email");
+      toast.success("Staff member created and welcome email sent");
       form.reset();
       onOpenChange(false);
       onSuccess();

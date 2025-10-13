@@ -87,24 +87,27 @@ serve(async (req) => {
 
     console.log("Roles assigned successfully");
 
-    // Send OTP to new staff member
+    // Send welcome email to new staff member
     try {
-      const otpResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-otp`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email }),
-      });
+      const { data: sendEmailData, error: sendEmailError } = await supabaseClient.functions.invoke(
+        "send-welcome-email",
+        {
+          body: {
+            email,
+            fullName,
+            loginUrl: `${Deno.env.get("SUPABASE_URL")?.replace("/supabase.co/", ".lovableproject.com/")}/auth`,
+          },
+        }
+      );
 
-      if (!otpResponse.ok) {
-        console.error("Failed to send OTP:", await otpResponse.text());
+      if (sendEmailError) {
+        console.error("Failed to send welcome email:", sendEmailError);
       } else {
-        console.log("OTP sent successfully to new staff member");
+        console.log("Welcome email sent successfully to new staff member");
       }
-    } catch (otpError) {
-      console.error("Error sending OTP:", otpError);
-      // Don't fail the entire operation if OTP fails
+    } catch (emailError) {
+      console.error("Error sending welcome email:", emailError);
+      // Don't fail the entire operation if email fails
     }
 
     return new Response(
