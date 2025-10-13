@@ -37,61 +37,26 @@ interface Auction {
 
 export default function Clerk() {
   const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
-  const [allLots, setAllLots] = useState<AuctionLot[]>([]);
-  const [currentLotIndex, setCurrentLotIndex] = useState(0);
   const [currentLot, setCurrentLot] = useState<AuctionLot | null>(null);
+  const [lotNumber, setLotNumber] = useState("");
   const [buyerId, setBuyerId] = useState("");
   const [soldPrice, setSoldPrice] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSearchingLot, setIsSearchingLot] = useState(false);
 
   useEffect(() => {
     document.title = "Clerk View | Irish Mart";
-    fetchActiveAuction();
+    fetchTodaysAuction();
   }, []);
 
-  useEffect(() => {
-    if (!currentAuction) return;
-
-    fetchAuctionLots();
-
-    // Subscribe to realtime updates
-    const channel = supabase
-      .channel('clerk-lot-updates')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'auction_lots',
-          filter: `auction_id=eq.${currentAuction.id}`
-        },
-        () => {
-          fetchAuctionLots();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [currentAuction]);
-
-  useEffect(() => {
-    if (allLots.length > 0) {
-      const lot = allLots[currentLotIndex];
-      setCurrentLot(lot);
-      setBuyerId(lot?.buyer_id || "");
-      setSoldPrice(lot?.sold_price?.toString() || "");
-    }
-  }, [currentLotIndex, allLots]);
-
-  const fetchActiveAuction = async () => {
+  const fetchTodaysAuction = async () => {
     try {
+      const today = new Date().toISOString().split('T')[0];
       const { data, error } = await supabase
         .from("auctions")
         .select("*")
-        .eq("status", "in_progress")
+        .eq("auction_date", today)
         .maybeSingle();
 
       if (error) throw error;
@@ -99,8 +64,8 @@ export default function Clerk() {
       if (data) {
         setCurrentAuction(data);
       } else {
-        toast.error("No active auction found", {
-          description: "Please create an auction from the Admin page",
+        toast.error("No auction found for today", {
+          description: "Please create an auction for today from the Admin page",
         });
       }
     } catch (error: any) {
@@ -112,22 +77,38 @@ export default function Clerk() {
     }
   };
 
-  const fetchAuctionLots = async () => {
-    if (!currentAuction) return;
+  const fetchLotByNumber = async () => {
+    if (!currentAuction || !lotNumber.trim()) {
+      toast.error("Please enter a lot number");
+      return;
+    }
 
+    setIsSearchingLot(true);
     try {
       const { data, error } = await supabase
         .from("auction_lots")
         .select("*")
         .eq("auction_id", currentAuction.id)
-        .order("lot_number", { ascending: true });
+        .eq("lot_number", lotNumber.trim())
+        .maybeSingle();
 
       if (error) throw error;
-      setAllLots(data || []);
+      
+      if (data) {
+        setCurrentLot(data);
+        setBuyerId(data.buyer_id || "");
+        setSoldPrice(data.sold_price?.toString() || "");
+      } else {
+        toast.error("Lot not found", {
+          description: `No lot found with number ${lotNumber}`,
+        });
+      }
     } catch (error: any) {
-      toast.error("Error loading lots", {
+      toast.error("Error loading lot", {
         description: error.message,
       });
+    } finally {
+      setIsSearchingLot(false);
     }
   };
 
@@ -169,7 +150,7 @@ export default function Clerk() {
             body: {
               lotId: currentLot.id,
               buyerId: buyerId,
-              auctionId: currentAuction.id
+              auctionId: currentAuction!.id
             }
           });
         }
@@ -182,10 +163,8 @@ export default function Clerk() {
         description: `Lot ${currentLot.lot_number} sold for €${price.toLocaleString()}`,
       });
 
-      // Move to next lot
-      if (currentLotIndex < allLots.length - 1) {
-        setCurrentLotIndex(currentLotIndex + 1);
-      }
+      // Reset to lot entry screen
+      resetToLotEntry();
     } catch (error: any) {
       toast.error("Error recording sale", {
         description: error.message,
@@ -215,10 +194,8 @@ export default function Clerk() {
         description: `Lot ${currentLot.lot_number} marked as withdrawn`,
       });
 
-      // Move to next lot
-      if (currentLotIndex < allLots.length - 1) {
-        setCurrentLotIndex(currentLotIndex + 1);
-      }
+      // Reset to lot entry screen
+      resetToLotEntry();
     } catch (error: any) {
       toast.error("Error processing lot", {
         description: error.message,
@@ -228,18 +205,13 @@ export default function Clerk() {
     }
   };
 
-
-  const goToPreviousLot = () => {
-    if (currentLotIndex > 0) {
-      setCurrentLotIndex(currentLotIndex - 1);
-    }
+  const resetToLotEntry = () => {
+    setCurrentLot(null);
+    setLotNumber("");
+    setBuyerId("");
+    setSoldPrice("");
   };
 
-  const goToNextLot = () => {
-    if (currentLotIndex < allLots.length - 1) {
-      setCurrentLotIndex(currentLotIndex + 1);
-    }
-  };
 
   const getSaleStatusBadge = (status: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -266,9 +238,9 @@ export default function Clerk() {
       <div className="flex items-center justify-center min-h-screen p-6">
         <Card className="max-w-md">
           <CardHeader>
-            <CardTitle>No Active Auction</CardTitle>
+            <CardTitle>No Auction Today</CardTitle>
             <CardDescription>
-              There is no auction currently in progress. Please create one from the Admin page.
+              There is no auction scheduled for today. Please create one from the Admin page.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -276,23 +248,46 @@ export default function Clerk() {
     );
   }
 
-  if (allLots.length === 0) {
+  // Lot number entry screen
+  if (!currentLot) {
     return (
-      <div className="flex items-center justify-center min-h-screen p-6">
-        <Card className="max-w-md">
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+        <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle>No Lots Available</CardTitle>
-            <CardDescription>
-              No lots have been added to this auction yet. Add lots from the Intake page.
-            </CardDescription>
+            <CardTitle className="text-2xl">Clerk - {currentAuction.auction_name}</CardTitle>
+            <CardDescription>Enter lot number to begin</CardDescription>
           </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label className="mb-2 block">Lot Number</Label>
+              <Input
+                type="text"
+                value={lotNumber}
+                onChange={(e) => setLotNumber(e.target.value)}
+                placeholder="Enter lot number"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    fetchLotByNumber();
+                  }
+                }}
+                autoFocus
+              />
+            </div>
+            <Button
+              onClick={fetchLotByNumber}
+              disabled={isSearchingLot || !lotNumber.trim()}
+              className="w-full"
+              size="lg"
+            >
+              {isSearchingLot ? "Searching..." : "Find Lot"}
+            </Button>
+          </CardContent>
         </Card>
       </div>
     );
   }
 
-  if (!currentLot) return null;
-
+  // Lot details and sale recording screen
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -304,27 +299,15 @@ export default function Clerk() {
                 Clerk - {currentAuction.auction_name}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Lot {currentLotIndex + 1} of {allLots.length}
+                Lot {currentLot.lot_number}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={goToPreviousLot}
-                disabled={currentLotIndex === 0}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={goToNextLot}
-                disabled={currentLotIndex === allLots.length - 1}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              onClick={resetToLotEntry}
+            >
+              New Lot
+            </Button>
           </div>
         </div>
       </div>
