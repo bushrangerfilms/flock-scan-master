@@ -45,7 +45,7 @@ interface StaffMember {
   id: string;
   email: string;
   full_name: string | null;
-  role: string;
+  roles: string[];
   created_at: string;
 }
 
@@ -74,7 +74,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess, staffMember }: Staf
       form.reset({
         email: staffMember.email,
         fullName: staffMember.full_name || "",
-        roles: [staffMember.role],
+        roles: staffMember.roles,
       });
     } else {
       form.reset({
@@ -89,32 +89,16 @@ export function StaffDialog({ open, onOpenChange, onSuccess, staffMember }: Staf
     setIsSubmitting(true);
     try {
       if (isEditMode) {
-        // Update existing staff member
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .update({ full_name: values.fullName })
-          .eq("id", staffMember.id);
+        // Update existing staff member via edge function
+        const { error } = await supabase.functions.invoke("update-staff-member", {
+          body: {
+            userId: staffMember.id,
+            fullName: values.fullName,
+            roles: values.roles,
+          },
+        });
 
-        if (profileError) throw profileError;
-
-        // Update roles - delete old roles and insert new ones
-        const { error: deleteError } = await supabase
-          .from("user_roles")
-          .delete()
-          .eq("user_id", staffMember.id);
-
-        if (deleteError) throw deleteError;
-
-        const roleInserts = values.roles.map(role => ({
-          user_id: staffMember.id,
-          role: role as "admin" | "clerk" | "scanner_operator" | "intake_operator",
-        }));
-
-        const { error: rolesError } = await supabase
-          .from("user_roles")
-          .insert(roleInserts);
-
-        if (rolesError) throw rolesError;
+        if (error) throw error;
 
         toast.success("Staff member updated successfully");
       } else {

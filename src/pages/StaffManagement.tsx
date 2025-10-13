@@ -29,7 +29,7 @@ interface StaffMember {
   id: string;
   email: string;
   full_name: string | null;
-  role: string;
+  roles: string[];
   created_at: string;
 }
 
@@ -53,7 +53,7 @@ export default function StaffManagement() {
       if (rolesError) throw rolesError;
 
       // Get profiles for all staff users
-      const userIds = rolesData.map((r) => r.user_id);
+      const userIds = [...new Set(rolesData.map((r) => r.user_id))];
       const { data: profilesData, error: profilesError } = await supabase
         .from("profiles")
         .select("id, email, full_name")
@@ -61,19 +61,24 @@ export default function StaffManagement() {
 
       if (profilesError) throw profilesError;
 
-      // Combine the data
-      const staffMembers: StaffMember[] = rolesData.map((role) => {
+      // Group roles by user
+      const userMap = new Map<string, StaffMember>();
+      rolesData.forEach((role) => {
         const profile = profilesData.find((p) => p.id === role.user_id);
-        return {
-          id: role.user_id,
-          email: profile?.email || "Unknown",
-          full_name: profile?.full_name || null,
-          role: role.role,
-          created_at: role.created_at,
-        };
+        if (userMap.has(role.user_id)) {
+          userMap.get(role.user_id)!.roles.push(role.role);
+        } else {
+          userMap.set(role.user_id, {
+            id: role.user_id,
+            email: profile?.email || "Unknown",
+            full_name: profile?.full_name || null,
+            roles: [role.role],
+            created_at: role.created_at,
+          });
+        }
       });
 
-      setStaff(staffMembers);
+      setStaff(Array.from(userMap.values()));
     } catch (error: any) {
       console.error("Error fetching staff:", error);
       toast.error("Failed to load staff members");
@@ -181,9 +186,13 @@ export default function StaffManagement() {
                     </TableCell>
                     <TableCell>{member.email}</TableCell>
                     <TableCell>
-                      <Badge variant={getRoleBadgeVariant(member.role)}>
-                        {formatRoleName(member.role)}
-                      </Badge>
+                      <div className="flex gap-1 flex-wrap">
+                        {member.roles.map((role) => (
+                          <Badge key={role} variant={getRoleBadgeVariant(role)}>
+                            {formatRoleName(role)}
+                          </Badge>
+                        ))}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {new Date(member.created_at).toLocaleDateString()}

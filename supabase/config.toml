@@ -3,6 +3,9 @@ project_id = "hqqycxspgsetnymfscvl"
 [functions.read-tag-from-photo]
 verify_jwt = false
 
+[functions.update-staff-member]
+verify_jwt = true
+
 [functions.extract-dispatch-data]
 verify_jwt = false
 
