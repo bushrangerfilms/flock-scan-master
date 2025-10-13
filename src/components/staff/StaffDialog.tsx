@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -41,14 +41,24 @@ const ROLES = [
 
 type StaffFormValues = z.infer<typeof staffFormSchema>;
 
+interface StaffMember {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  created_at: string;
+}
+
 interface StaffDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
+  staffMember?: StaffMember | null;
 }
 
-export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps) {
+export function StaffDialog({ open, onOpenChange, onSuccess, staffMember }: StaffDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isEditMode = !!staffMember;
 
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffFormSchema),
@@ -59,26 +69,75 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
     },
   });
 
+  useEffect(() => {
+    if (staffMember) {
+      form.reset({
+        email: staffMember.email,
+        fullName: staffMember.full_name || "",
+        roles: [staffMember.role],
+      });
+    } else {
+      form.reset({
+        email: "",
+        fullName: "",
+        roles: [],
+      });
+    }
+  }, [staffMember, form]);
+
   const onSubmit = async (values: StaffFormValues) => {
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("create-staff-member", {
-        body: {
-          email: values.email,
-          fullName: values.fullName,
-          roles: values.roles,
-        },
-      });
+      if (isEditMode) {
+        // Update existing staff member
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .update({ full_name: values.fullName })
+          .eq("id", staffMember.id);
 
-      if (error) throw error;
+        if (profileError) throw profileError;
 
-      toast.success("Staff member created and welcome email sent");
+        // Update roles - delete old roles and insert new ones
+        const { error: deleteError } = await supabase
+          .from("user_roles")
+          .delete()
+          .eq("user_id", staffMember.id);
+
+        if (deleteError) throw deleteError;
+
+        const roleInserts = values.roles.map(role => ({
+          user_id: staffMember.id,
+          role: role as "admin" | "clerk" | "scanner_operator" | "intake_operator",
+        }));
+
+        const { error: rolesError } = await supabase
+          .from("user_roles")
+          .insert(roleInserts);
+
+        if (rolesError) throw rolesError;
+
+        toast.success("Staff member updated successfully");
+      } else {
+        // Create new staff member
+        const { data, error } = await supabase.functions.invoke("create-staff-member", {
+          body: {
+            email: values.email,
+            fullName: values.fullName,
+            roles: values.roles,
+          },
+        });
+
+        if (error) throw error;
+
+        toast.success("Staff member created and welcome email sent");
+      }
+      
       form.reset();
       onOpenChange(false);
       onSuccess();
     } catch (error: any) {
-      console.error("Error creating staff member:", error);
-      toast.error(error.message || "Failed to create staff member");
+      console.error("Error saving staff member:", error);
+      toast.error(error.message || `Failed to ${isEditMode ? 'update' : 'create'} staff member`);
     } finally {
       setIsSubmitting(false);
     }
@@ -88,9 +147,9 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add Staff Member</DialogTitle>
+          <DialogTitle>{isEditMode ? 'Edit Staff Member' : 'Add Staff Member'}</DialogTitle>
           <DialogDescription>
-            Create a new staff account. A login code will be emailed to them.
+            {isEditMode ? 'Update staff member details and roles.' : 'Create a new staff account. A welcome email will be sent to them.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -102,7 +161,11 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="staff@example.com" {...field} />
+                    <Input 
+                      placeholder="staff@example.com" 
+                      {...field} 
+                      disabled={isEditMode}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -179,7 +242,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creating..." : "Create Staff Member"}
+                {isSubmitting ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Staff Member" : "Create Staff Member")}
               </Button>
             </DialogFooter>
           </form>

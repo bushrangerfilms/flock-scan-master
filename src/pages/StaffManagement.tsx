@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { UserPlus, Trash2 } from "lucide-react";
+import { UserPlus, Trash2, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { StaffDialog } from "@/components/staff/StaffDialog";
@@ -39,6 +39,7 @@ export default function StaffManagement() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [staffToDelete, setStaffToDelete] = useState<string | null>(null);
+  const [staffToEdit, setStaffToEdit] = useState<StaffMember | null>(null);
 
   const fetchStaff = async () => {
     try {
@@ -138,7 +139,10 @@ export default function StaffManagement() {
             Manage staff accounts and role assignments
           </p>
         </div>
-        <Button onClick={() => setIsDialogOpen(true)}>
+        <Button onClick={() => {
+          setStaffToEdit(null);
+          setIsDialogOpen(true);
+        }}>
           <UserPlus className="mr-2 h-4 w-4" />
           Add Staff Member
         </Button>
@@ -189,6 +193,16 @@ export default function StaffManagement() {
                         variant="ghost"
                         size="icon"
                         onClick={() => {
+                          setStaffToEdit(member);
+                          setIsDialogOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
                           setStaffToDelete(member.id);
                           setDeleteDialogOpen(true);
                         }}
@@ -206,8 +220,12 @@ export default function StaffManagement() {
 
       <StaffDialog
         open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) setStaffToEdit(null);
+        }}
         onSuccess={fetchStaff}
+        staffMember={staffToEdit}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
