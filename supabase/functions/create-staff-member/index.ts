@@ -44,10 +44,10 @@ serve(async (req) => {
       throw new Error("Admin access required");
     }
 
-    const { email, fullName, role } = await req.json();
+    const { email, fullName, roles } = await req.json();
 
-    if (!email || !role) {
-      throw new Error("Email and role are required");
+    if (!email || !roles || !Array.isArray(roles) || roles.length === 0) {
+      throw new Error("Email and at least one role are required");
     }
 
     // Generate a random password (user will use OTP to login)
@@ -70,20 +70,22 @@ serve(async (req) => {
 
     console.log("User created successfully:", newUser.user.id);
 
-    // Assign the role
+    // Assign all selected roles
+    const roleInserts = roles.map(role => ({
+      user_id: newUser.user.id,
+      role: role,
+    }));
+
     const { error: roleInsertError } = await supabaseClient
       .from("user_roles")
-      .insert({
-        user_id: newUser.user.id,
-        role: role,
-      });
+      .insert(roleInserts);
 
     if (roleInsertError) {
-      console.error("Error assigning role:", roleInsertError);
+      console.error("Error assigning roles:", roleInsertError);
       throw roleInsertError;
     }
 
-    console.log("Role assigned successfully");
+    console.log("Roles assigned successfully");
 
     // Send OTP to new staff member
     try {
@@ -111,7 +113,7 @@ serve(async (req) => {
         user: {
           id: newUser.user.id,
           email: newUser.user.email,
-          role: role,
+          roles: roles,
         },
       }),
       {

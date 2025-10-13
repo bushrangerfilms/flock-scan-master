@@ -17,24 +17,27 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const staffFormSchema = z.object({
   email: z.string().email("Invalid email address"),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
-  role: z.enum(["admin", "clerk", "scanner_operator", "intake_operator"]),
+  roles: z.array(z.enum(["admin", "clerk", "scanner_operator", "intake_operator"]))
+    .min(1, "Select at least one role"),
 });
+
+const ROLES = [
+  { value: "admin", label: "Admin" },
+  { value: "clerk", label: "Clerk" },
+  { value: "scanner_operator", label: "Scanner Operator" },
+  { value: "intake_operator", label: "Intake Operator" },
+] as const;
 
 type StaffFormValues = z.infer<typeof staffFormSchema>;
 
@@ -52,7 +55,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
     defaultValues: {
       email: "",
       fullName: "",
-      role: "clerk",
+      roles: [],
     },
   });
 
@@ -63,7 +66,7 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
         body: {
           email: values.email,
           fullName: values.fullName,
-          role: values.role,
+          roles: values.roles,
         },
       });
 
@@ -120,23 +123,48 @@ export function StaffDialog({ open, onOpenChange, onSuccess }: StaffDialogProps)
             />
             <FormField
               control={form.control}
-              name="role"
-              render={({ field }) => (
+              name="roles"
+              render={() => (
                 <FormItem>
-                  <FormLabel>Role</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a role" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="clerk">Clerk</SelectItem>
-                      <SelectItem value="scanner_operator">Scanner Operator</SelectItem>
-                      <SelectItem value="intake_operator">Intake Operator</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="mb-4">
+                    <FormLabel>Roles</FormLabel>
+                    <FormDescription>
+                      Select one or more roles for this staff member
+                    </FormDescription>
+                  </div>
+                  {ROLES.map((role) => (
+                    <FormField
+                      key={role.value}
+                      control={form.control}
+                      name="roles"
+                      render={({ field }) => {
+                        return (
+                          <FormItem
+                            key={role.value}
+                            className="flex flex-row items-start space-x-3 space-y-0"
+                          >
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value?.includes(role.value)}
+                                onCheckedChange={(checked) => {
+                                  return checked
+                                    ? field.onChange([...field.value, role.value])
+                                    : field.onChange(
+                                        field.value?.filter(
+                                          (value) => value !== role.value
+                                        )
+                                      );
+                                }}
+                              />
+                            </FormControl>
+                            <FormLabel className="font-normal">
+                              {role.label}
+                            </FormLabel>
+                          </FormItem>
+                        );
+                      }}
+                    />
+                  ))}
                   <FormMessage />
                 </FormItem>
               )}
