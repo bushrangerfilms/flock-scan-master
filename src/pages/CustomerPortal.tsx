@@ -11,6 +11,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Mail, Check } from "lucide-react";
+import StatementsView from "@/components/customers/StatementsView";
 
 interface CustomerSettings {
   id: string;
@@ -197,7 +198,9 @@ export default function CustomerPortal() {
           </div>
         </div>
 
-        <div className="container mx-auto p-6 max-w-2xl">
+        <div className="container mx-auto p-6 max-w-4xl space-y-6">
+          <StatementsView customerId={settings.id} />
+
           <Card>
             <CardHeader>
               <CardTitle>Account Information</CardTitle>
