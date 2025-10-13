@@ -11,6 +11,7 @@ import {
   RefreshCcw,
   UserCircle,
   Settings as SettingsIcon,
+  UserCog,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -31,6 +32,10 @@ const managementItems = [
   { title: "Customer Portal", url: "/admin/customer-portal-preview", icon: UserCircle },
   { title: "Auctions", url: "/admin", icon: Calendar },
   { title: "Reports", url: "/reports", icon: TrendingUp },
+];
+
+const adminItems = [
+  { title: "Staff Management", url: "/staff-management", icon: UserCog },
 ];
 
 const auctionDayItems = [
@@ -58,6 +63,7 @@ export function AppSidebar() {
 
   const isActive = (path: string) => currentPath === path;
   const isCustomerView = !userRole; // No staff role = customer
+  const isAdmin = userRole === "admin";
 
   return (
     <Sidebar collapsible="icon" className="z-50 bg-card border-r">
@@ -170,6 +176,26 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administration</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                      <NavLink to={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
         </>
         )}
       </SidebarContent>

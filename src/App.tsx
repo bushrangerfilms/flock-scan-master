@@ -27,6 +27,7 @@ import CustomerPortal from "./pages/CustomerPortal";
 import CustomerSettings from "./pages/CustomerSettings";
 import CustomerPortalPreview from "./pages/admin/CustomerPortalPreview";
 import AddCustomer from "./pages/admin/AddCustomer";
+import StaffManagement from "./pages/StaffManagement";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -66,6 +67,14 @@ const App = () => (
                       <Route path="/customer-settings" element={<CustomerSettings />} />
                       <Route path="/admin/customer-portal-preview" element={<CustomerPortalPreview />} />
                       <Route path="/admin/add-customer" element={<AddCustomer />} />
+                      <Route
+                        path="/staff-management"
+                        element={
+                          <ProtectedRoute requireRole="admin">
+                            <StaffManagement />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AppLayout>

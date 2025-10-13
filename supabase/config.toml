@@ -22,3 +22,6 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.create-stripe-customer]
+
+[functions.create-staff-member]
+verify_jwt = true
