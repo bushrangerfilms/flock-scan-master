@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
-import { Calendar, Edit, Trash2, Plus, Search, Filter, Eye } from "lucide-react";
+import { Calendar, Edit, Trash2, Plus, Search, Filter, Eye, Save, X } from "lucide-react";
 import { format } from "date-fns";
 
 interface Auction {
@@ -55,6 +55,8 @@ export default function Admin() {
   const [stockTypeFilter, setStockTypeFilter] = useState<string>("all");
   const [saleStatusFilter, setSaleStatusFilter] = useState<string>("all");
   const [currentAuction, setCurrentAuction] = useState<Auction | null>(null);
+  const [editingLotId, setEditingLotId] = useState<string | null>(null);
+  const [editedLot, setEditedLot] = useState<AuctionLot | null>(null);
 
   useEffect(() => {
     fetchAuctions();
@@ -217,6 +219,62 @@ export default function Admin() {
     } catch (error: any) {
       console.error("Close auction error:", error);
       toast.error("Failed to close auction", {
+        description: error.message,
+      });
+    }
+  };
+
+  const handleEditLot = (lot: AuctionLot) => {
+    setEditingLotId(lot.id);
+    setEditedLot({ ...lot });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingLotId(null);
+    setEditedLot(null);
+  };
+
+  const handleSaveLot = async () => {
+    if (!editedLot) return;
+
+    try {
+      // Validate herd_number matches first 5 digits of dispatch_number if both exist
+      if (editedLot.dispatch_number && editedLot.herd_number) {
+        const expectedHerdNumber = editedLot.dispatch_number.substring(0, 5);
+        if (editedLot.herd_number !== expectedHerdNumber) {
+          toast.error("Herd number validation failed", {
+            description: `Herd number must match first 5 digits of dispatch number (${expectedHerdNumber})`,
+          });
+          return;
+        }
+      }
+
+      const { error } = await supabase
+        .from("auction_lots")
+        .update({
+          lot_number: editedLot.lot_number,
+          seller_name: editedLot.seller_name,
+          dispatch_number: editedLot.dispatch_number,
+          herd_number: editedLot.herd_number,
+          stock_type: editedLot.stock_type,
+          total_count: editedLot.total_count,
+          average_weight: editedLot.average_weight,
+          sold_price: editedLot.sold_price,
+          buyer_name: editedLot.buyer_name,
+        })
+        .eq("id", editedLot.id);
+
+      if (error) throw error;
+
+      toast.success("Lot updated successfully");
+      setEditingLotId(null);
+      setEditedLot(null);
+      if (currentAuction) {
+        fetchAuctionLots(currentAuction.id);
+      }
+    } catch (error: any) {
+      console.error("Error updating lot:", error);
+      toast.error("Failed to update lot", {
         description: error.message,
       });
     }
@@ -415,50 +473,138 @@ export default function Admin() {
                           <TableHead>Paid status</TableHead>
                           <TableHead>Released</TableHead>
                           <TableHead>Seller Statement</TableHead>
+                          <TableHead>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredLots.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={12} className="text-center text-muted-foreground py-8">
+                            <TableCell colSpan={13} className="text-center text-muted-foreground py-8">
                               No auction lots found
                             </TableCell>
                           </TableRow>
                         ) : (
                           filteredLots.map((lot) => {
-                            // Check if herd_number matches first 5 digits of dispatch_number
-                            const expectedHerdNumber = lot.dispatch_number?.substring(0, 5);
-                            const herdNumberMismatch = lot.herd_number && expectedHerdNumber && lot.herd_number !== expectedHerdNumber;
+                            const isEditing = editingLotId === lot.id;
+                            const displayLot = isEditing && editedLot ? editedLot : lot;
+                            const expectedHerdNumber = displayLot.dispatch_number?.substring(0, 5);
+                            const herdNumberMismatch = displayLot.herd_number && expectedHerdNumber && displayLot.herd_number !== expectedHerdNumber;
                             
                             return (
                             <TableRow key={lot.id}>
-                              <TableCell className="font-medium">{lot.lot_number}</TableCell>
-                              <TableCell>{lot.seller_name}</TableCell>
-                              <TableCell>{lot.dispatch_number || "-"}</TableCell>
-                              <TableCell className={herdNumberMismatch ? "text-destructive font-semibold" : ""}>
-                                {lot.herd_number || "-"}
-                                {herdNumberMismatch && (
-                                  <Badge variant="destructive" className="ml-2">Mismatch</Badge>
+                              <TableCell className="font-medium">
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.lot_number}
+                                    onChange={(e) => setEditedLot({ ...displayLot, lot_number: e.target.value })}
+                                    className="w-20"
+                                  />
+                                ) : (
+                                  displayLot.lot_number
                                 )}
                               </TableCell>
-                              <TableCell>{lot.stock_type}</TableCell>
-                              <TableCell>{lot.total_count}</TableCell>
-                              <TableCell>{lot.average_weight || "-"}</TableCell>
                               <TableCell>
-                                {lot.sold_price ? `€${lot.sold_price.toLocaleString()}` : "-"}
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.seller_name}
+                                    onChange={(e) => setEditedLot({ ...displayLot, seller_name: e.target.value })}
+                                  />
+                                ) : (
+                                  displayLot.seller_name
+                                )}
                               </TableCell>
-                              <TableCell>{lot.buyer_name || "-"}</TableCell>
                               <TableCell>
-                                {lot.buyer_payment_status ? (
-                                  <Badge variant={lot.buyer_payment_status === 'paid' ? 'default' : 'secondary'}>
-                                    {lot.buyer_payment_status === 'paid' ? 'Paid' : 'Pending'}
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.dispatch_number || ""}
+                                    onChange={(e) => setEditedLot({ ...displayLot, dispatch_number: e.target.value })}
+                                  />
+                                ) : (
+                                  displayLot.dispatch_number || "-"
+                                )}
+                              </TableCell>
+                              <TableCell className={herdNumberMismatch ? "text-destructive font-semibold" : ""}>
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.herd_number || ""}
+                                    onChange={(e) => setEditedLot({ ...displayLot, herd_number: e.target.value })}
+                                    className={herdNumberMismatch ? "border-destructive" : ""}
+                                  />
+                                ) : (
+                                  <>
+                                    {displayLot.herd_number || "-"}
+                                    {herdNumberMismatch && (
+                                      <Badge variant="destructive" className="ml-2">Mismatch</Badge>
+                                    )}
+                                  </>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.stock_type}
+                                    onChange={(e) => setEditedLot({ ...displayLot, stock_type: e.target.value })}
+                                  />
+                                ) : (
+                                  displayLot.stock_type
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <Input
+                                    type="number"
+                                    value={displayLot.total_count}
+                                    onChange={(e) => setEditedLot({ ...displayLot, total_count: parseInt(e.target.value) || 0 })}
+                                    className="w-20"
+                                  />
+                                ) : (
+                                  displayLot.total_count
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.average_weight || ""}
+                                    onChange={(e) => setEditedLot({ ...displayLot, average_weight: e.target.value })}
+                                    className="w-24"
+                                  />
+                                ) : (
+                                  displayLot.average_weight || "-"
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <Input
+                                    type="number"
+                                    value={displayLot.sold_price || ""}
+                                    onChange={(e) => setEditedLot({ ...displayLot, sold_price: parseFloat(e.target.value) || null })}
+                                    className="w-28"
+                                  />
+                                ) : (
+                                  displayLot.sold_price ? `€${displayLot.sold_price.toLocaleString()}` : "-"
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <Input
+                                    value={displayLot.buyer_name || ""}
+                                    onChange={(e) => setEditedLot({ ...displayLot, buyer_name: e.target.value })}
+                                  />
+                                ) : (
+                                  displayLot.buyer_name || "-"
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {displayLot.buyer_payment_status ? (
+                                  <Badge variant={displayLot.buyer_payment_status === 'paid' ? 'default' : 'secondary'}>
+                                    {displayLot.buyer_payment_status === 'paid' ? 'Paid' : 'Pending'}
                                   </Badge>
                                 ) : (
                                   <Badge variant="secondary">Pending</Badge>
                                 )}
                               </TableCell>
                               <TableCell>
-                                {lot.seller_payment_status === 'paid' ? (
+                                {displayLot.seller_payment_status === 'paid' ? (
                                   <Badge variant="default">Released</Badge>
                                 ) : (
                                   <Badge variant="secondary">Held</Badge>
@@ -469,6 +615,22 @@ export default function Admin() {
                                   <Eye className="h-4 w-4 text-primary" />
                                   <span className="ml-2 text-primary">View</span>
                                 </Button>
+                              </TableCell>
+                              <TableCell>
+                                {isEditing ? (
+                                  <div className="flex gap-1">
+                                    <Button variant="ghost" size="sm" onClick={handleSaveLot}>
+                                      <Save className="h-4 w-4 text-green-600" />
+                                    </Button>
+                                    <Button variant="ghost" size="sm" onClick={handleCancelEdit}>
+                                      <X className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <Button variant="ghost" size="sm" onClick={() => handleEditLot(lot)}>
+                                    <Edit className="h-4 w-4 text-primary" />
+                                  </Button>
+                                )}
                               </TableCell>
                             </TableRow>
                             );
