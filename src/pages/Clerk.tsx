@@ -52,11 +52,10 @@ export default function Clerk() {
 
   const fetchTodaysAuction = async () => {
     try {
-      const today = new Date().toISOString().split('T')[0];
       const { data, error } = await supabase
         .from("auctions")
         .select("*")
-        .eq("auction_date", today)
+        .eq("status", "in_progress")
         .maybeSingle();
 
       if (error) throw error;
