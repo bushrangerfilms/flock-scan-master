@@ -111,6 +111,10 @@ export default function Admin() {
 
       if (error) throw error;
       setAuctions(data || []);
+      
+      // Also update current auction state
+      const activeAuction = data?.find(a => a.status === 'in_progress');
+      setCurrentAuction(activeAuction || null);
     } catch (error) {
       console.error("Error fetching auctions:", error);
       toast.error("Failed to load auctions");
