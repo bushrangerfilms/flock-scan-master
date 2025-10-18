@@ -32,6 +32,11 @@ interface Customer {
   herd_number: string | null;
   flock_number: string | null;
   address: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
+  town: string | null;
+  county: string | null;
+  eircode: string | null;
   customer_type: string;
   account_status: string;
   preferred_payment_method: string | null;
@@ -57,7 +62,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
     contact_name: "",
     email: "",
     phone: "",
-    address: "",
+    address_line1: "",
+    address_line2: "",
+    town: "",
+    county: "",
+    eircode: "",
     pic_number: "",
     herd_number: "",
     flock_number: "",
@@ -79,7 +88,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         contact_name: customer.contact_name || "",
         email: customer.email || "",
         phone: customer.phone || "",
-        address: customer.address || "",
+        address_line1: customer.address_line1 || "",
+        address_line2: customer.address_line2 || "",
+        town: customer.town || "",
+        county: customer.county || "",
+        eircode: customer.eircode || "",
         pic_number: customer.pic_number || "",
         herd_number: customer.herd_number || "",
         flock_number: customer.flock_number || "",
@@ -99,7 +112,11 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
         contact_name: "",
         email: "",
         phone: "",
-        address: "",
+        address_line1: "",
+        address_line2: "",
+        town: "",
+        county: "",
+        eircode: "",
         pic_number: "",
         herd_number: "",
         flock_number: "",
@@ -234,15 +251,57 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Textarea
-                id="address"
-                placeholder="Enter customer address"
-                value={formData.address}
-                onChange={(e) => handleChange("address", e.target.value)}
-                rows={3}
-              />
+            <div className="space-y-4">
+              <h3 className="font-medium">Address</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="address_line1">Address Line 1</Label>
+                  <Input
+                    id="address_line1"
+                    placeholder="e.g., Woodmount"
+                    value={formData.address_line1}
+                    onChange={(e) => handleChange("address_line1", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="address_line2">Address Line 2</Label>
+                  <Input
+                    id="address_line2"
+                    placeholder="e.g., Creagh"
+                    value={formData.address_line2}
+                    onChange={(e) => handleChange("address_line2", e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="town">Town/City</Label>
+                  <Input
+                    id="town"
+                    placeholder="e.g., Gorey"
+                    value={formData.town}
+                    onChange={(e) => handleChange("town", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="county">County</Label>
+                  <Input
+                    id="county"
+                    placeholder="e.g., Co. Wexford"
+                    value={formData.county}
+                    onChange={(e) => handleChange("county", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="eircode">Eircode</Label>
+                  <Input
+                    id="eircode"
+                    placeholder="e.g., Y25 XY12"
+                    value={formData.eircode}
+                    onChange={(e) => handleChange("eircode", e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

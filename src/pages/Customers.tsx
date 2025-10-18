@@ -21,6 +21,11 @@ interface Customer {
   herd_number: string | null;
   flock_number: string | null;
   address: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
+  town: string | null;
+  county: string | null;
+  eircode: string | null;
   customer_type: string;
   account_status: string;
   preferred_payment_method: string | null;

@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 interface Customer {
   id: string;
   business_name: string;
-  address: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
   customer_type: string;
 }
 
@@ -43,7 +44,7 @@ export const CustomerSearch = ({
     try {
       let query = supabase
         .from("customers")
-        .select("id, business_name, address, customer_type")
+        .select("id, business_name, address_line1, address_line2, customer_type")
         .eq("account_status", "approved");
 
       if (customerType !== "both") {
@@ -63,10 +64,9 @@ export const CustomerSearch = ({
 
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
   
-  const getAddressPreview = (address: string | null) => {
-    if (!address) return null;
-    const parts = address.split(',').map(p => p.trim()).filter(Boolean);
-    return parts.slice(0, 2).join(', ');
+  const getAddressPreview = (line1: string | null, line2: string | null) => {
+    const parts = [line1, line2].filter(Boolean);
+    return parts.join(', ') || null;
   };
 
   return (
@@ -81,7 +81,8 @@ export const CustomerSearch = ({
           {selectedCustomer ? (
             <span>
               {selectedCustomer.business_name}
-              {selectedCustomer.address && ` (${getAddressPreview(selectedCustomer.address)})`}
+              {getAddressPreview(selectedCustomer.address_line1, selectedCustomer.address_line2) && 
+                ` (${getAddressPreview(selectedCustomer.address_line1, selectedCustomer.address_line2)})`}
             </span>
           ) : (
             `Select ${customerType}...`
@@ -100,7 +101,7 @@ export const CustomerSearch = ({
               {customers.map((customer) => (
                 <CommandItem
                   key={customer.id}
-                  value={`${customer.business_name} ${customer.address}`}
+                  value={`${customer.business_name} ${customer.address_line1} ${customer.address_line2}`}
                   onSelect={() => {
                     onSelect(customer.id);
                     setOpen(false);
@@ -114,9 +115,9 @@ export const CustomerSearch = ({
                   />
                   <div>
                     <div className="font-medium">{customer.business_name}</div>
-                    {customer.address && (
+                    {getAddressPreview(customer.address_line1, customer.address_line2) && (
                       <div className="text-sm text-muted-foreground">
-                        {getAddressPreview(customer.address)}
+                        {getAddressPreview(customer.address_line1, customer.address_line2)}
                       </div>
                     )}
                   </div>

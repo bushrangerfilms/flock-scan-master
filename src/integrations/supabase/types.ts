@@ -393,14 +393,18 @@ export type Database = {
         Row: {
           account_status: string
           address: string | null
+          address_line1: string | null
+          address_line2: string | null
           aims_approved_cattle: boolean | null
           aims_approved_sheep: boolean | null
           bank_account_name: string | null
           business_name: string
           contact_name: string | null
+          county: string | null
           created_at: string | null
           customer_type: string
           dept_of_agr_verified: boolean | null
+          eircode: string | null
           email: string | null
           flock_number: string | null
           herd_number: string | null
@@ -414,20 +418,25 @@ export type Database = {
           preferred_payment_method: string | null
           stripe_customer_id: string | null
           stripe_enabled: boolean | null
+          town: string | null
           updated_at: string | null
           vat_registered: boolean | null
         }
         Insert: {
           account_status?: string
           address?: string | null
+          address_line1?: string | null
+          address_line2?: string | null
           aims_approved_cattle?: boolean | null
           aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
           business_name: string
           contact_name?: string | null
+          county?: string | null
           created_at?: string | null
           customer_type: string
           dept_of_agr_verified?: boolean | null
+          eircode?: string | null
           email?: string | null
           flock_number?: string | null
           herd_number?: string | null
@@ -441,20 +450,25 @@ export type Database = {
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
           stripe_enabled?: boolean | null
+          town?: string | null
           updated_at?: string | null
           vat_registered?: boolean | null
         }
         Update: {
           account_status?: string
           address?: string | null
+          address_line1?: string | null
+          address_line2?: string | null
           aims_approved_cattle?: boolean | null
           aims_approved_sheep?: boolean | null
           bank_account_name?: string | null
           business_name?: string
           contact_name?: string | null
+          county?: string | null
           created_at?: string | null
           customer_type?: string
           dept_of_agr_verified?: boolean | null
+          eircode?: string | null
           email?: string | null
           flock_number?: string | null
           herd_number?: string | null
@@ -468,6 +482,7 @@ export type Database = {
           preferred_payment_method?: string | null
           stripe_customer_id?: string | null
           stripe_enabled?: boolean | null
+          town?: string | null
           updated_at?: string | null
           vat_registered?: boolean | null
         }
@@ -703,6 +718,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_full_address: {
+        Args: {
+          _address_line1: string
+          _address_line2: string
+          _county: string
+          _eircode: string
+          _town: string
+        }
+        Returns: string
+      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
