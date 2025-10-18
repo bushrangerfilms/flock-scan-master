@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Camera, Upload, Loader2, X, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -194,11 +195,15 @@ export const PhotoOCRProcessor = ({ onClose, onDataExtracted }: PhotoOCRProcesso
 
           {photoPreview && (
             <div className="space-y-4">
-              <img
-                src={photoPreview}
-                alt="Document preview"
-                className="w-full rounded-lg border"
-              />
+              <ScrollArea className="h-[60vh]">
+                <div className="pr-4 pb-20">
+                  <img
+                    src={photoPreview}
+                    alt="Document preview"
+                    className="w-full rounded-lg border"
+                  />
+                </div>
+              </ScrollArea>
               <div className="flex gap-2">
                 <Button
                   onClick={processPhoto}
