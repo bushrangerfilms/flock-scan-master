@@ -72,47 +72,73 @@ export const PhotoOCRProcessor = ({ onClose, onDataExtracted }: PhotoOCRProcesso
   };
 
   const processPhoto = async () => {
+    console.log("processPhoto called", { hasPhoto: !!photo });
+    
     if (!photo) {
+      console.error("No photo available");
       toast.error("Please select or capture a photo first");
       return;
     }
 
     setIsProcessing(true);
+    console.log("Starting photo processing...");
+    
     try {
       // Convert file to base64
       const reader = new FileReader();
       reader.readAsDataURL(photo);
       reader.onloadend = async () => {
         const base64Image = reader.result as string;
+        console.log("Image converted to base64, calling edge function...");
 
         // Call edge function for dispatch document OCR
         const { data, error } = await supabase.functions.invoke("extract-dispatch-data", {
           body: { imageData: base64Image },
         });
 
-        if (error) throw error;
+        console.log("Edge function response:", { data, error });
+
+        if (error) {
+          console.error("Supabase function error:", error);
+          toast.error("Failed to process photo", {
+            description: error.message
+          });
+          setIsProcessing(false);
+          return;
+        }
 
         if (data?.error) {
+          console.error("OCR error:", data.error);
           toast.error("OCR Failed", {
             description: data.error
           });
+          setIsProcessing(false);
           return;
         }
 
         if (data?.data) {
+          console.log("Data extracted successfully:", data.data);
           toast.success("Data extracted successfully!");
           onDataExtracted(data.data);
           onClose();
         } else {
+          console.error("No data in response");
           toast.error("Could not extract data from photo");
         }
+        
+        setIsProcessing(false);
+      };
+      
+      reader.onerror = (error) => {
+        console.error("FileReader error:", error);
+        toast.error("Failed to read image file");
+        setIsProcessing(false);
       };
     } catch (error: any) {
       console.error("Error processing photo:", error);
       toast.error("Failed to process photo", {
         description: error.message,
       });
-    } finally {
       setIsProcessing(false);
     }
   };
