@@ -13,6 +13,7 @@ import { PhotoOCRProcessor } from "./PhotoOCRProcessor";
 interface LotFormData {
   lot_number: string;
   dispatch_docket_serial: string;
+  dispatch_number: string;
   herd_number: string;
   seller_id: string;
   stock_type_code: string;
@@ -35,6 +36,7 @@ export const LotCreationForm = ({
   const [formData, setFormData] = useState<LotFormData>({
     lot_number: initialData?.lot_number || "",
     dispatch_docket_serial: initialData?.dispatch_docket_serial || "",
+    dispatch_number: initialData?.dispatch_number || "",
     herd_number: initialData?.herd_number || "",
     seller_id: initialData?.seller_id || "",
     stock_type_code: initialData?.stock_type_code || defaultStockType,
@@ -74,6 +76,7 @@ export const LotCreationForm = ({
             setFormData({
               lot_number: initialData.lot_number || "",
               dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              dispatch_number: initialData.dispatch_number || "",
               herd_number: initialData.herd_number || "",
               seller_id: matchedCustomer.id,
               stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -90,6 +93,7 @@ export const LotCreationForm = ({
             setFormData({
               lot_number: initialData.lot_number || "",
               dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              dispatch_number: initialData.dispatch_number || "",
               herd_number: initialData.herd_number || "",
               seller_id: "",
               stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -111,6 +115,7 @@ export const LotCreationForm = ({
         setFormData({
           lot_number: initialData.lot_number || "",
           dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+          dispatch_number: initialData.dispatch_number || "",
           herd_number: initialData.herd_number || "",
           seller_id: initialData.seller_id || "",
           stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -234,6 +239,7 @@ export const LotCreationForm = ({
         auction_id: currentAuction.id,
         lot_number: formData.lot_number,
         dispatch_docket_serial: formData.dispatch_docket_serial,
+        dispatch_number: formData.dispatch_number,
         dispatch_docket_photo_url: dispatchPhotoUrl,
         seller_id: formData.seller_id,
         seller_name: sellerData?.business_name || "",
@@ -256,6 +262,7 @@ export const LotCreationForm = ({
       setFormData({
         lot_number: "",
         dispatch_docket_serial: "",
+        dispatch_number: "",
         herd_number: "",
         seller_id: "",
         stock_type_code: defaultStockType,
