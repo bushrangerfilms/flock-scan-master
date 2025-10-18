@@ -152,6 +152,20 @@ export default function Admin() {
 
   const handleCreateAuction = async () => {
     try {
+      // Check if there's already an active auction
+      const { data: existingAuction } = await supabase
+        .from("auctions")
+        .select("*")
+        .eq("status", "in_progress")
+        .maybeSingle();
+
+      if (existingAuction) {
+        toast.error("Cannot create new auction", {
+          description: "Please close the current auction before creating a new one",
+        });
+        return;
+      }
+
       const today = format(new Date(), "yyyy-MM-dd");
       const auctionName = format(new Date(), "EEEE dd/MM/yyyy");
       
@@ -173,6 +187,31 @@ export default function Admin() {
     } catch (error: any) {
       console.error("Create auction error:", error);
       toast.error("Failed to create auction", {
+        description: error.message,
+      });
+    }
+  };
+
+  const handleCloseAuction = async () => {
+    if (!currentAuction) return;
+
+    try {
+      const { error } = await supabase
+        .from("auctions")
+        .update({ status: "completed" })
+        .eq("id", currentAuction.id);
+
+      if (error) throw error;
+
+      toast.success("Auction closed successfully", {
+        description: `${currentAuction.auction_name} has been moved to history`,
+      });
+      
+      setCurrentAuction(null);
+      fetchAuctions();
+    } catch (error: any) {
+      console.error("Close auction error:", error);
+      toast.error("Failed to close auction", {
         description: error.message,
       });
     }
@@ -272,10 +311,21 @@ export default function Admin() {
           <h1 className="text-3xl font-bold">Auction Management</h1>
           <p className="text-muted-foreground">Manage auction events, track lots, and generate sales statements</p>
         </div>
-        <Button onClick={handleCreateAuction} className="bg-primary">
-          <Plus className="mr-2 h-4 w-4" />
-          Create New Auction
-        </Button>
+        <div className="flex gap-2">
+          {currentAuction && (
+            <Button onClick={handleCloseAuction} variant="destructive">
+              Close Current Auction
+            </Button>
+          )}
+          <Button 
+            onClick={handleCreateAuction} 
+            className="bg-primary"
+            disabled={!!currentAuction}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Create New Auction
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue="current" className="space-y-6">
@@ -414,10 +464,16 @@ export default function Admin() {
             </>
           ) : (
             <Card className="p-12 text-center">
-              <p className="text-muted-foreground mb-4">No active auction found</p>
-              <Button onClick={handleCreateAuction}>
+              <Calendar className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-xl font-semibold mb-2">No Active Auction</h3>
+              <p className="text-muted-foreground mb-6">
+                {auctions.some(a => a.status === 'completed') 
+                  ? 'The previous auction has been closed. Create a new auction to continue.' 
+                  : 'Create your first auction to start tracking lots and sales.'}
+              </p>
+              <Button onClick={handleCreateAuction} size="lg">
                 <Plus className="mr-2 h-4 w-4" />
-                Create First Auction
+                Create New Auction
               </Button>
             </Card>
           )}
