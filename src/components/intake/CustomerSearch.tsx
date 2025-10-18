@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 interface Customer {
   id: string;
   business_name: string;
-  pic_number: string | null;
+  address: string | null;
   customer_type: string;
 }
 
@@ -43,7 +43,7 @@ export const CustomerSearch = ({
     try {
       let query = supabase
         .from("customers")
-        .select("id, business_name, pic_number, customer_type")
+        .select("id, business_name, address, customer_type")
         .eq("account_status", "approved");
 
       if (customerType !== "both") {
@@ -62,6 +62,12 @@ export const CustomerSearch = ({
   };
 
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
+  
+  const getAddressPreview = (address: string | null) => {
+    if (!address) return null;
+    const parts = address.split(',').map(p => p.trim()).filter(Boolean);
+    return parts.slice(0, 2).join(', ');
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -75,7 +81,7 @@ export const CustomerSearch = ({
           {selectedCustomer ? (
             <span>
               {selectedCustomer.business_name}
-              {selectedCustomer.pic_number && ` (${selectedCustomer.pic_number})`}
+              {selectedCustomer.address && ` (${getAddressPreview(selectedCustomer.address)})`}
             </span>
           ) : (
             `Select ${customerType}...`
@@ -94,7 +100,7 @@ export const CustomerSearch = ({
               {customers.map((customer) => (
                 <CommandItem
                   key={customer.id}
-                  value={`${customer.business_name} ${customer.pic_number}`}
+                  value={`${customer.business_name} ${customer.address}`}
                   onSelect={() => {
                     onSelect(customer.id);
                     setOpen(false);
@@ -108,9 +114,9 @@ export const CustomerSearch = ({
                   />
                   <div>
                     <div className="font-medium">{customer.business_name}</div>
-                    {customer.pic_number && (
+                    {customer.address && (
                       <div className="text-sm text-muted-foreground">
-                        PIC: {customer.pic_number}
+                        {getAddressPreview(customer.address)}
                       </div>
                     )}
                   </div>
