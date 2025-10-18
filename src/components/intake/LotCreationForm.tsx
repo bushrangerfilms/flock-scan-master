@@ -185,6 +185,22 @@ export const LotCreationForm = ({
         return;
       }
 
+      // Get current active auction
+      const { data: currentAuction, error: auctionError } = await supabase
+        .from("auctions")
+        .select("id")
+        .eq("status", "in_progress")
+        .maybeSingle();
+
+      if (auctionError) throw auctionError;
+
+      if (!currentAuction) {
+        toast.error("No active auction found", {
+          description: "Please create an auction before adding lots",
+        });
+        return;
+      }
+
       // Upload photos if present
       let dispatchPhotoUrl = null;
       let blueCardPhotoUrl = null;
@@ -204,8 +220,9 @@ export const LotCreationForm = ({
         .eq("id", formData.seller_id)
         .single();
 
-      // Insert lot into database
+      // Insert lot into database with auction_id
       const { error } = await supabase.from("auction_lots").insert({
+        auction_id: currentAuction.id,
         lot_number: formData.lot_number,
         dispatch_docket_serial: formData.dispatch_docket_serial,
         dispatch_docket_photo_url: dispatchPhotoUrl,
