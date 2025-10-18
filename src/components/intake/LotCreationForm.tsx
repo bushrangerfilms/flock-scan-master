@@ -186,19 +186,28 @@ export const LotCreationForm = ({
       }
 
       // Get current active auction
-      const { data: currentAuction, error: auctionError } = await supabase
+      const { data: currentAuctions, error: auctionError } = await supabase
         .from("auctions")
         .select("id")
         .eq("status", "in_progress")
-        .maybeSingle();
+        .order("created_at", { ascending: false });
 
       if (auctionError) throw auctionError;
 
-      if (!currentAuction) {
+      if (!currentAuctions || currentAuctions.length === 0) {
         toast.error("No active auction found", {
           description: "Please create an auction before adding lots",
         });
         return;
+      }
+
+      // Use the most recent auction if multiple exist
+      const currentAuction = currentAuctions[0];
+      
+      if (currentAuctions.length > 1) {
+        toast.warning("Multiple active auctions found", {
+          description: "Using the most recent auction. Please close older auctions.",
+        });
       }
 
       // Upload photos if present
