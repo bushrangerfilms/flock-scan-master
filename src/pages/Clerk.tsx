@@ -123,11 +123,21 @@ export default function Clerk() {
     try {
       const price = parseFloat(soldPrice);
 
+      // Fetch buyer name
+      const { data: buyer, error: buyerError } = await supabase
+        .from('customers')
+        .select('business_name')
+        .eq('id', buyerId)
+        .single();
+
+      if (buyerError) throw buyerError;
+
       const { error } = await supabase
         .from("auction_lots")
         .update({
           sale_status: "sold",
           buyer_id: buyerId,
+          buyer_name: buyer.business_name,
           sold_price: price,
           buyer_payment_status: "unpaid",
           seller_payment_status: "unpaid",
