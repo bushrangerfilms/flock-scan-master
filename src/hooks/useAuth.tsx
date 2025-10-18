@@ -72,7 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .from("user_roles")
         .select("role")
         .eq("user_id", userId)
-        .maybeSingle();
+        .limit(1)
+        .single();
 
       if (error) throw error;
       
