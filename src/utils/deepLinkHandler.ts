@@ -1,6 +1,5 @@
 import { App, URLOpenListenerEvent } from '@capacitor/app';
 import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
 
 export const initializeDeepLinkListener = () => {
   App.addListener('appUrlOpen', async (event: URLOpenListenerEvent) => {
@@ -30,21 +29,20 @@ export const initializeDeepLinkListener = () => {
             refresh_token: refreshToken,
           });
 
-          if (error) throw error;
+          if (error) {
+            console.error('Session error:', error);
+            throw error;
+          }
 
-          toast.success("Login Successful", {
-            description: "Welcome back!",
-          });
-
+          console.log('Login successful, redirecting...');
+          
           // Navigate to home page
           window.location.href = '/';
         }
       }
     } catch (error: any) {
       console.error('Deep link error:', error);
-      toast.error("Authentication Failed", {
-        description: error.message || "Could not complete login.",
-      });
+      // Don't use toast here as DOM might not be ready
     }
   });
 };
