@@ -13,6 +13,7 @@ import { PhotoOCRProcessor } from "./PhotoOCRProcessor";
 interface LotFormData {
   lot_number: string;
   dispatch_docket_serial: string;
+  herd_number: string;
   seller_id: string;
   stock_type_code: string;
   average_weight: string;
@@ -34,6 +35,7 @@ export const LotCreationForm = ({
   const [formData, setFormData] = useState<LotFormData>({
     lot_number: initialData?.lot_number || "",
     dispatch_docket_serial: initialData?.dispatch_docket_serial || "",
+    herd_number: initialData?.herd_number || "",
     seller_id: initialData?.seller_id || "",
     stock_type_code: initialData?.stock_type_code || defaultStockType,
     average_weight: initialData?.average_weight || "",
@@ -72,6 +74,7 @@ export const LotCreationForm = ({
             setFormData({
               lot_number: initialData.lot_number || "",
               dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              herd_number: initialData.herd_number || "",
               seller_id: matchedCustomer.id,
               stock_type_code: initialData.stock_type_code || defaultStockType,
               average_weight: initialData.average_weight || "",
@@ -87,6 +90,7 @@ export const LotCreationForm = ({
             setFormData({
               lot_number: initialData.lot_number || "",
               dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              herd_number: initialData.herd_number || "",
               seller_id: "",
               stock_type_code: initialData.stock_type_code || defaultStockType,
               average_weight: initialData.average_weight || "",
@@ -107,6 +111,7 @@ export const LotCreationForm = ({
         setFormData({
           lot_number: initialData.lot_number || "",
           dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+          herd_number: initialData.herd_number || "",
           seller_id: initialData.seller_id || "",
           stock_type_code: initialData.stock_type_code || defaultStockType,
           average_weight: initialData.average_weight || "",
@@ -225,6 +230,7 @@ export const LotCreationForm = ({
       setFormData({
         lot_number: "",
         dispatch_docket_serial: "",
+        herd_number: "",
         seller_id: "",
         stock_type_code: defaultStockType,
         average_weight: "",
@@ -346,6 +352,16 @@ export const LotCreationForm = ({
                   value={formData.dispatch_docket_serial}
                   onChange={(e) => handleInputChange("dispatch_docket_serial", e.target.value)}
                   placeholder="ABC123456"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="herd_number">Herd/Flock Number</Label>
+                <Input
+                  id="herd_number"
+                  value={formData.herd_number}
+                  onChange={(e) => handleInputChange("herd_number", e.target.value)}
+                  placeholder="First 5 digits (e.g., 72166)"
                 />
               </div>
 
