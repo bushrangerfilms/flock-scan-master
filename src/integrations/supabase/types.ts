@@ -72,7 +72,6 @@ export type Database = {
           buyer_statement_id: string | null
           created_at: string | null
           dispatch_docket_photo_url: string | null
-          dispatch_docket_serial: string | null
           dispatch_number: string | null
           id: string
           lot_number: string
@@ -100,7 +99,6 @@ export type Database = {
           buyer_statement_id?: string | null
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
-          dispatch_docket_serial?: string | null
           dispatch_number?: string | null
           id?: string
           lot_number: string
@@ -128,7 +126,6 @@ export type Database = {
           buyer_statement_id?: string | null
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
-          dispatch_docket_serial?: string | null
           dispatch_number?: string | null
           id?: string
           lot_number?: string

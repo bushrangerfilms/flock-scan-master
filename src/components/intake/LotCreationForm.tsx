@@ -12,7 +12,6 @@ import { PhotoOCRProcessor } from "./PhotoOCRProcessor";
 
 interface LotFormData {
   lot_number: string;
-  dispatch_docket_serial: string;
   dispatch_number: string;
   herd_number: string;
   seller_id: string;
@@ -35,8 +34,7 @@ export const LotCreationForm = ({
 }: LotCreationFormProps) => {
   const [formData, setFormData] = useState<LotFormData>({
     lot_number: initialData?.lot_number || "",
-    dispatch_docket_serial: initialData?.dispatch_docket_serial || "",
-    dispatch_number: initialData?.dispatch_number || "",
+    dispatch_number: initialData?.dispatch_number || initialData?.dispatch_docket_serial || "",
     herd_number: initialData?.herd_number || "",
     seller_id: initialData?.seller_id || "",
     stock_type_code: initialData?.stock_type_code || defaultStockType,
@@ -75,8 +73,7 @@ export const LotCreationForm = ({
             // Auto-select the matched customer
             setFormData({
               lot_number: initialData.lot_number || "",
-              dispatch_docket_serial: initialData.dispatch_docket_serial || "",
-              dispatch_number: initialData.dispatch_number || "",
+              dispatch_number: initialData.dispatch_number || initialData.dispatch_docket_serial || "",
               herd_number: initialData.herd_number || "",
               seller_id: matchedCustomer.id,
               stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -92,8 +89,7 @@ export const LotCreationForm = ({
             // No match found, just pre-fill other fields
             setFormData({
               lot_number: initialData.lot_number || "",
-              dispatch_docket_serial: initialData.dispatch_docket_serial || "",
-              dispatch_number: initialData.dispatch_number || "",
+              dispatch_number: initialData.dispatch_number || initialData.dispatch_docket_serial || "",
               herd_number: initialData.herd_number || "",
               seller_id: "",
               stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -114,8 +110,7 @@ export const LotCreationForm = ({
         // No herd number, just pre-fill available data
         setFormData({
           lot_number: initialData.lot_number || "",
-          dispatch_docket_serial: initialData.dispatch_docket_serial || "",
-          dispatch_number: initialData.dispatch_number || "",
+          dispatch_number: initialData.dispatch_number || initialData.dispatch_docket_serial || "",
           herd_number: initialData.herd_number || "",
           seller_id: initialData.seller_id || "",
           stock_type_code: initialData.stock_type_code || defaultStockType,
@@ -147,7 +142,7 @@ export const LotCreationForm = ({
     setFormData((prev) => ({
       ...prev,
       lot_number: extractedData.lot_number || prev.lot_number,
-      dispatch_docket_serial: extractedData.dispatch_docket_serial || prev.dispatch_docket_serial,
+      dispatch_number: extractedData.dispatch_number || extractedData.dispatch_docket_serial || prev.dispatch_number,
       total_count: extractedData.total_count || prev.total_count,
       average_weight: extractedData.average_weight || prev.average_weight,
       blue_card_tag_number: extractedData.tag_number || prev.blue_card_tag_number,
@@ -238,7 +233,6 @@ export const LotCreationForm = ({
       const { error } = await supabase.from("auction_lots").insert({
         auction_id: currentAuction.id,
         lot_number: formData.lot_number,
-        dispatch_docket_serial: formData.dispatch_docket_serial,
         dispatch_number: formData.dispatch_number,
         dispatch_docket_photo_url: dispatchPhotoUrl,
         seller_id: formData.seller_id,
@@ -261,7 +255,6 @@ export const LotCreationForm = ({
       // Reset form
       setFormData({
         lot_number: "",
-        dispatch_docket_serial: "",
         dispatch_number: "",
         herd_number: "",
         seller_id: "",
@@ -379,11 +372,11 @@ export const LotCreationForm = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="dispatch_docket_serial">Dispatch Docket Serial</Label>
+                <Label htmlFor="dispatch_number">Dispatch Number</Label>
                 <Input
-                  id="dispatch_docket_serial"
-                  value={formData.dispatch_docket_serial}
-                  onChange={(e) => handleInputChange("dispatch_docket_serial", e.target.value)}
+                  id="dispatch_number"
+                  value={formData.dispatch_number}
+                  onChange={(e) => handleInputChange("dispatch_number", e.target.value)}
                   placeholder="ABC123456"
                 />
               </div>
