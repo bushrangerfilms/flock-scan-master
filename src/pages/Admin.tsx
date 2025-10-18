@@ -25,6 +25,7 @@ interface AuctionLot {
   lot_number: string;
   seller_name: string;
   dispatch_number: string | null;
+  herd_number: string | null;
   stock_type: string;
   stock_type_code: string | null;
   total_count: number;
@@ -405,6 +406,7 @@ export default function Admin() {
                           <TableHead>Lot</TableHead>
                           <TableHead>Seller</TableHead>
                           <TableHead>Dispatch number</TableHead>
+                          <TableHead>Herd number</TableHead>
                           <TableHead>Stock type</TableHead>
                           <TableHead>Number of stock</TableHead>
                           <TableHead>Average Weight</TableHead>
@@ -418,16 +420,27 @@ export default function Admin() {
                       <TableBody>
                         {filteredLots.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
+                            <TableCell colSpan={12} className="text-center text-muted-foreground py-8">
                               No auction lots found
                             </TableCell>
                           </TableRow>
                         ) : (
-                          filteredLots.map((lot) => (
+                          filteredLots.map((lot) => {
+                            // Check if herd_number matches first 5 digits of dispatch_number
+                            const expectedHerdNumber = lot.dispatch_number?.substring(0, 5);
+                            const herdNumberMismatch = lot.herd_number && expectedHerdNumber && lot.herd_number !== expectedHerdNumber;
+                            
+                            return (
                             <TableRow key={lot.id}>
                               <TableCell className="font-medium">{lot.lot_number}</TableCell>
                               <TableCell>{lot.seller_name}</TableCell>
                               <TableCell>{lot.dispatch_number || "-"}</TableCell>
+                              <TableCell className={herdNumberMismatch ? "text-destructive font-semibold" : ""}>
+                                {lot.herd_number || "-"}
+                                {herdNumberMismatch && (
+                                  <Badge variant="destructive" className="ml-2">Mismatch</Badge>
+                                )}
+                              </TableCell>
                               <TableCell>{lot.stock_type}</TableCell>
                               <TableCell>{lot.total_count}</TableCell>
                               <TableCell>{lot.average_weight || "-"}</TableCell>
@@ -458,7 +471,8 @@ export default function Admin() {
                                 </Button>
                               </TableCell>
                             </TableRow>
-                          ))
+                            );
+                          })
                         )}
                       </TableBody>
                     </Table>

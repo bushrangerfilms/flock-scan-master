@@ -185,6 +185,18 @@ export const LotCreationForm = ({
         return;
       }
 
+      // Validate herd_number matches first 5 digits of dispatch_number
+      if (formData.dispatch_number && formData.herd_number) {
+        const expectedHerdNumber = formData.dispatch_number.substring(0, 5);
+        if (formData.herd_number !== expectedHerdNumber) {
+          toast.error("Herd number validation failed", {
+            description: `Herd number (${formData.herd_number}) must match first 5 digits of dispatch number (${expectedHerdNumber})`,
+            duration: 5000,
+          });
+          return;
+        }
+      }
+
       // Get current active auction
       const { data: currentAuctions, error: auctionError } = await supabase
         .from("auctions")
@@ -234,6 +246,7 @@ export const LotCreationForm = ({
         auction_id: currentAuction.id,
         lot_number: formData.lot_number,
         dispatch_number: formData.dispatch_number,
+        herd_number: formData.herd_number,
         dispatch_docket_photo_url: dispatchPhotoUrl,
         seller_id: formData.seller_id,
         seller_name: sellerData?.business_name || "",

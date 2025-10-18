@@ -73,6 +73,7 @@ export type Database = {
           created_at: string | null
           dispatch_docket_photo_url: string | null
           dispatch_number: string | null
+          herd_number: string | null
           id: string
           lot_number: string
           sale_status: string | null
@@ -100,6 +101,7 @@ export type Database = {
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
           dispatch_number?: string | null
+          herd_number?: string | null
           id?: string
           lot_number: string
           sale_status?: string | null
@@ -127,6 +129,7 @@ export type Database = {
           created_at?: string | null
           dispatch_docket_photo_url?: string | null
           dispatch_number?: string | null
+          herd_number?: string | null
           id?: string
           lot_number?: string
           sale_status?: string | null
