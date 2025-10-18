@@ -41,22 +41,86 @@ export const LotCreationForm = ({
     blue_card_tag_number: initialData?.blue_card_tag_number || "",
   });
 
-  // Update form when initialData changes
+  // Auto-match customer based on herd number
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        lot_number: initialData.lot_number || "",
-        dispatch_docket_serial: initialData.dispatch_docket_serial || "",
-        seller_id: initialData.seller_id || "",
-        stock_type_code: initialData.stock_type_code || defaultStockType,
-        average_weight: initialData.average_weight || "",
-        total_count: initialData.total_count || "",
-        blue_card_tag_number: initialData.blue_card_tag_number || "",
-      });
-      toast.success("Form pre-filled from photo", {
-        description: "Please review and correct any extraction errors"
-      });
-    }
+    const autoMatchCustomer = async () => {
+      if (initialData?.herd_number) {
+        try {
+          const { data: matchedCustomers, error } = await supabase
+            .from("customers")
+            .select("id, business_name, herd_number, flock_number")
+            .eq("account_status", "approved")
+            .or(`herd_number.eq.${initialData.herd_number},flock_number.eq.${initialData.herd_number}`);
+
+          if (error) throw error;
+
+          if (matchedCustomers && matchedCustomers.length > 0) {
+            const matchedCustomer = matchedCustomers[0];
+            
+            // Check if seller name matches
+            const extractedName = initialData.seller_name?.trim().toLowerCase();
+            const dbName = matchedCustomer.business_name?.trim().toLowerCase();
+            
+            if (extractedName && dbName && extractedName !== dbName) {
+              toast.error("Name mismatch detected!", {
+                description: `Extracted: "${initialData.seller_name}" vs Database: "${matchedCustomer.business_name}"`,
+                duration: 8000,
+              });
+            }
+
+            // Auto-select the matched customer
+            setFormData({
+              lot_number: initialData.lot_number || "",
+              dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              seller_id: matchedCustomer.id,
+              stock_type_code: initialData.stock_type_code || defaultStockType,
+              average_weight: initialData.average_weight || "",
+              total_count: initialData.total_count || "",
+              blue_card_tag_number: initialData.blue_card_tag_number || "",
+            });
+
+            toast.success("Customer auto-matched by herd number", {
+              description: `Selected: ${matchedCustomer.business_name}`,
+            });
+          } else {
+            // No match found, just pre-fill other fields
+            setFormData({
+              lot_number: initialData.lot_number || "",
+              dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+              seller_id: "",
+              stock_type_code: initialData.stock_type_code || defaultStockType,
+              average_weight: initialData.average_weight || "",
+              total_count: initialData.total_count || "",
+              blue_card_tag_number: initialData.blue_card_tag_number || "",
+            });
+
+            toast.warning("No customer match found", {
+              description: `Herd number: ${initialData.herd_number}`,
+            });
+          }
+        } catch (error) {
+          console.error("Error matching customer:", error);
+          toast.error("Failed to auto-match customer");
+        }
+      } else if (initialData) {
+        // No herd number, just pre-fill available data
+        setFormData({
+          lot_number: initialData.lot_number || "",
+          dispatch_docket_serial: initialData.dispatch_docket_serial || "",
+          seller_id: initialData.seller_id || "",
+          stock_type_code: initialData.stock_type_code || defaultStockType,
+          average_weight: initialData.average_weight || "",
+          total_count: initialData.total_count || "",
+          blue_card_tag_number: initialData.blue_card_tag_number || "",
+        });
+        
+        toast.success("Form pre-filled from photo", {
+          description: "Please review and correct any extraction errors"
+        });
+      }
+    };
+
+    autoMatchCustomer();
   }, [initialData, defaultStockType]);
   const [dispatchPhoto, setDispatchPhoto] = useState<File | null>(null);
   const [blueCardPhoto, setBlueCardPhoto] = useState<File | null>(null);
