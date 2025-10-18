@@ -30,7 +30,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Initialize deep link listener for native apps
     if (Capacitor.isNativePlatform()) {
-      initializeDeepLinkListener();
+      try {
+        initializeDeepLinkListener();
+      } catch (error) {
+        console.error('Failed to initialize deep link listener:', error);
+      }
     }
 
     // Set up auth state listener FIRST
