@@ -18,21 +18,21 @@ serve(async (req) => {
       throw new Error('No image data provided');
     }
 
-    const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
-    if (!OPENAI_API_KEY) {
-      throw new Error('OPENAI_API_KEY not configured');
+    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+    if (!LOVABLE_API_KEY) {
+      throw new Error('LOVABLE_API_KEY not configured');
     }
 
-    console.log('Sending dispatch document to OpenAI for data extraction...');
+    console.log('Sending dispatch document to Lovable AI for data extraction...');
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: 'google/gemini-2.5-flash',
         messages: [
           {
             role: 'system',
@@ -53,7 +53,7 @@ STOCK TYPE DETECTION:
 - Look for "Sheep Dispatch" or sheep-related terms → stock_type_code: "SH"
 - Look for "Cattle" or bovine terms → stock_type_code: "CT"
 
-Return ONLY valid JSON with these exact fields (use null if field not found):
+Return ONLY valid JSON with these exact fields (use null if field not found). Do NOT wrap the JSON in markdown code blocks:
 {
   "lot_number": "string or null",
   "dispatch_docket_serial": "string or null (Document Serial No)",
@@ -69,14 +69,14 @@ Return ONLY valid JSON with these exact fields (use null if field not found):
   "mart_lot_number": "string or null"
 }
 
-DO NOT include explanatory text, only return the JSON object.`
+DO NOT include explanatory text or markdown formatting, only return the raw JSON object.`
           },
           {
             role: 'user',
             content: [
               {
                 type: 'text',
-                text: 'Extract all livestock dispatch and blue card data from this document. Return only JSON.'
+                text: 'Extract all livestock dispatch and blue card data from this document. Return only raw JSON without markdown formatting.'
               },
               {
                 type: 'image_url',
@@ -86,15 +86,13 @@ DO NOT include explanatory text, only return the JSON object.`
               }
             ]
           }
-        ],
-        max_tokens: 500,
-        temperature: 0.1
+        ]
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('OpenAI API error:', response.status, errorText);
+      console.error('Lovable AI API error:', response.status, errorText);
       
       if (response.status === 429) {
         return new Response(
@@ -103,27 +101,34 @@ DO NOT include explanatory text, only return the JSON object.`
         );
       }
       
-      if (response.status === 401) {
+      if (response.status === 402) {
         return new Response(
-          JSON.stringify({ error: 'Invalid OpenAI API key. Please check your configuration.' }),
-          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({ error: 'Payment required. Please add credits to your Lovable workspace.' }),
+          { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       
-      throw new Error(`OpenAI API error: ${response.status}`);
+      throw new Error(`Lovable AI API error: ${response.status}`);
     }
 
     const data = await response.json();
-    console.log('OpenAI response:', JSON.stringify(data));
+    console.log('Lovable AI response:', JSON.stringify(data));
     
-    const extractedText = data.choices?.[0]?.message?.content?.trim();
+    let extractedText = data.choices?.[0]?.message?.content?.trim();
 
     if (!extractedText) {
-      console.log('No content in OpenAI response');
+      console.log('No content in Lovable AI response');
       return new Response(
         JSON.stringify({ error: 'Could not extract data from document. Please ensure the document is clearly visible.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Remove markdown code blocks if present
+    if (extractedText.startsWith('```json')) {
+      extractedText = extractedText.replace(/^```json\s*/, '').replace(/\s*```$/, '').trim();
+    } else if (extractedText.startsWith('```')) {
+      extractedText = extractedText.replace(/^```\s*/, '').replace(/\s*```$/, '').trim();
     }
 
     // Parse the JSON response
