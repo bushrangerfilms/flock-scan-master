@@ -14,6 +14,215 @@ export type Database = {
   }
   public: {
     Tables: {
+      aims_business_status: {
+        Row: {
+          business_id: string
+          created_at: string
+          global_action_code: string | null
+          id: string
+          individual_action_code: string
+          invocation_date: string
+          last_updated: string
+          species_id: number
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          global_action_code?: string | null
+          id?: string
+          individual_action_code: string
+          invocation_date: string
+          last_updated?: string
+          species_id: number
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          global_action_code?: string | null
+          id?: string
+          individual_action_code?: string
+          invocation_date?: string
+          last_updated?: string
+          species_id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      aims_error_codes: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          description: string
+          suggested_action: string | null
+        }
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          description: string
+          suggested_action?: string | null
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          description?: string
+          suggested_action?: string | null
+        }
+        Relationships: []
+      }
+      aims_global_blocks: {
+        Row: {
+          agent_indicator: boolean
+          county_letter: string
+          created_at: string
+          dealer_indicator: boolean
+          ded_from: string
+          ded_to: string
+          global_status_ind: string
+          id: string
+          species_id: number
+          updated_at: string
+        }
+        Insert: {
+          agent_indicator?: boolean
+          county_letter: string
+          created_at?: string
+          dealer_indicator?: boolean
+          ded_from: string
+          ded_to: string
+          global_status_ind: string
+          id?: string
+          species_id: number
+          updated_at?: string
+        }
+        Update: {
+          agent_indicator?: boolean
+          county_letter?: string
+          created_at?: string
+          dealer_indicator?: boolean
+          ded_from?: string
+          ded_to?: string
+          global_status_ind?: string
+          id?: string
+          species_id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      aims_irregularity_codes: {
+        Row: {
+          code: string
+          created_at: string
+          description: string
+          parameter_type: string | null
+          species_id: number
+          suggested_action: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description: string
+          parameter_type?: string | null
+          species_id: number
+          suggested_action?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string
+          parameter_type?: string | null
+          species_id?: number
+          suggested_action?: string | null
+        }
+        Relationships: []
+      }
+      aims_movement_references: {
+        Row: {
+          created_at: string
+          id: string
+          inward_movement_ref_id: string | null
+          lot_id: string
+          movement_animal_ids: Json | null
+          onward_movement_ref_id: string | null
+          software_id: string | null
+          species_id: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inward_movement_ref_id?: string | null
+          lot_id: string
+          movement_animal_ids?: Json | null
+          onward_movement_ref_id?: string | null
+          software_id?: string | null
+          species_id: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inward_movement_ref_id?: string | null
+          lot_id?: string
+          movement_animal_ids?: Json | null
+          onward_movement_ref_id?: string | null
+          software_id?: string | null
+          species_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aims_movement_references_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: true
+            referencedRelation: "auction_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aims_offline_queue: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          last_retry_at: string | null
+          request_payload: Json
+          retry_count: number
+          species_id: number
+          status: string
+          transaction_type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          last_retry_at?: string | null
+          request_payload: Json
+          retry_count?: number
+          species_id: number
+          status?: string
+          transaction_type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          last_retry_at?: string | null
+          request_payload?: Json
+          retry_count?: number
+          species_id?: number
+          status?: string
+          transaction_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       aims_submissions: {
         Row: {
           api_error: string | null
@@ -22,8 +231,14 @@ export type Database = {
           auction_id: string
           created_at: string | null
           id: string
+          inward_movement_ref_id: string | null
+          irregularities: Json | null
+          offline_processed: boolean | null
+          onward_movement_ref_id: string | null
+          species_id: number | null
           submission_date: string
           submission_status: string
+          transaction_type: string | null
           updated_at: string | null
         }
         Insert: {
@@ -33,8 +248,14 @@ export type Database = {
           auction_id: string
           created_at?: string | null
           id?: string
+          inward_movement_ref_id?: string | null
+          irregularities?: Json | null
+          offline_processed?: boolean | null
+          onward_movement_ref_id?: string | null
+          species_id?: number | null
           submission_date: string
           submission_status?: string
+          transaction_type?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -44,8 +265,14 @@ export type Database = {
           auction_id?: string
           created_at?: string | null
           id?: string
+          inward_movement_ref_id?: string | null
+          irregularities?: Json | null
+          offline_processed?: boolean | null
+          onward_movement_ref_id?: string | null
+          species_id?: number | null
           submission_date?: string
           submission_status?: string
+          transaction_type?: string | null
           updated_at?: string | null
         }
         Relationships: [
