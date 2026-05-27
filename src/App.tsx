@@ -28,6 +28,7 @@ import CustomerSettings from "./pages/CustomerSettings";
 import CustomerPortalPreview from "./pages/admin/CustomerPortalPreview";
 import AddCustomer from "./pages/admin/AddCustomer";
 import StaffManagement from "./pages/StaffManagement";
+import SocialMediaMarketing from "./pages/SocialMediaMarketing";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -55,6 +56,7 @@ const App = () => (
                       <Route path="/customers" element={<Customers />} />
                       <Route path="/clerk" element={<Clerk />} />
                       <Route path="/reports" element={<Reports />} />
+                      <Route path="/social-media" element={<SocialMediaMarketing />} />
                       <Route path="/report-history" element={<ReportHistory />} />
                       <Route path="/herd-transfers" element={<HerdTransfers />} />
                       <Route path="/admin" element={<Admin />} />
