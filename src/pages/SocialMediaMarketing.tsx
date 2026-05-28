@@ -58,7 +58,7 @@ export default function SocialMediaMarketing() {
             Social Media Marketing
           </h1>
           <p className="text-muted-foreground mt-1">
-            Create scroll-stopping posts for your auction lots
+            Create scroll-stopping posts for your listings
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export default function SocialMediaMarketing() {
                   id="headline"
                   value={headline}
                   onChange={(e) => handleHeadlineChange(e.target.value)}
-                  placeholder="Premium Hereford Heifers — Auction Thursday!"
+                  placeholder="Just Listed — Must See Today!"
                   className={isOverLimit ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
                 {isOverLimit && (
@@ -112,7 +112,7 @@ export default function SocialMediaMarketing() {
                   id="body"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  placeholder={`📍 Irish Mart, Roscommon\n📅 Thursday 10am\n\n🐄 12 Hereford heifers, avg 380kg\nAll TB tested, fully documented\n\nContact us to register as a buyer`}
+                  placeholder={`📍 Location details\n💰 Price and key specs\n\nHighlight the top 2-3 features\nClear call to action`}
                   rows={6}
                   className="resize-none"
                 />
@@ -125,7 +125,7 @@ export default function SocialMediaMarketing() {
                   id="hashtags"
                   value={hashtags}
                   onChange={(e) => setHashtags(e.target.value)}
-                  placeholder="#IrishMart #LivestockAuction #IrishFarming"
+                  placeholder="#JustListed #ForSale #NewListing"
                 />
               </div>
 
@@ -219,15 +219,15 @@ export default function SocialMediaMarketing() {
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold mt-0.5">→</span>
-                Lead with the animal type and standout trait
+                Lead with the listing's single strongest selling point
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold mt-0.5">→</span>
-                Include urgency: day, time, or "today"
+                Add urgency — "Just Listed", "Today Only", "Gone Soon"
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold mt-0.5">→</span>
-                Numbers stop scrollers — use weight or lot size
+                Numbers stop scrollers — use price, size, or quantity
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold mt-0.5">→</span>
