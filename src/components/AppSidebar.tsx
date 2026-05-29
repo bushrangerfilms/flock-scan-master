@@ -12,6 +12,7 @@ import {
   UserCircle,
   Settings as SettingsIcon,
   UserCog,
+  Share2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -32,6 +33,7 @@ const managementItems = [
   { title: "Customer Portal", url: "/admin/customer-portal-preview", icon: UserCircle },
   { title: "Auctions", url: "/admin", icon: Calendar },
   { title: "Reports", url: "/reports", icon: TrendingUp },
+  { title: "Social Media", url: "/social-media", icon: Share2 },
 ];
 
 const adminItems = [
